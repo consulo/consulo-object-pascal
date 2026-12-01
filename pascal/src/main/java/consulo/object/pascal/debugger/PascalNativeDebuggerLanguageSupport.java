@@ -3,7 +3,6 @@ package consulo.object.pascal.debugger;
 import com.siberika.idea.pascal.PascalLanguage;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.component.ExtensionImpl;
-import consulo.language.Language;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
 import consulo.nativeDev.debugger.NativeDebuggerLanguageSupport;
@@ -21,8 +20,8 @@ public class PascalNativeDebuggerLanguageSupport implements NativeDebuggerLangua
     private static final String CLASS_OF_PREFIX = "class of ";
 
     @Override
-    public Language getLanguage() {
-        return PascalLanguage.INSTANCE;
+    public String getLanguageId() {
+        return PascalLanguage.ID;
     }
 
     @Override

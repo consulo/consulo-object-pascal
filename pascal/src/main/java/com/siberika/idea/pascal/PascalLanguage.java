@@ -8,10 +8,12 @@ import consulo.language.Language;
  */
 public class PascalLanguage extends Language {
 
+    public static final String ID = "Pascal";
+
     public static final PascalLanguage INSTANCE = new PascalLanguage();
 
     private PascalLanguage() {
-        super("Pascal");
+        super(ID);
     }
 
     @Override
