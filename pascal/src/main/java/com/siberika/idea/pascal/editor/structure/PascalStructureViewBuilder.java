@@ -7,6 +7,7 @@ import consulo.codeEditor.Editor;
 import consulo.document.FileDocumentManager;
 import consulo.fileEditor.FileEditor;
 import consulo.fileEditor.structureView.StructureView;
+import consulo.fileEditor.structureView.StructureViewFactory;
 import consulo.fileEditor.structureView.StructureViewModel;
 import consulo.fileEditor.structureView.StructureViewTreeElement;
 import consulo.fileEditor.structureView.TreeBasedStructureViewBuilder;
@@ -37,9 +38,9 @@ public class PascalStructureViewBuilder extends TreeBasedStructureViewBuilder {
 
     @NotNull
     @Override
-    public StructureView createStructureView(FileEditor fileEditor, @NotNull Project project) {
+    public StructureView createStructureView(@NotNull StructureViewFactory factory, @NotNull FileEditor fileEditor, @NotNull Project project) {
         this.project = project;
-        return super.createStructureView(fileEditor, project);
+        return super.createStructureView(factory, fileEditor, project);
     }
 
     @NotNull
