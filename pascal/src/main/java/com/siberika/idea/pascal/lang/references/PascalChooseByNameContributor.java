@@ -3,7 +3,6 @@ package com.siberika.idea.pascal.lang.references;
 import com.siberika.idea.pascal.lang.psi.PascalNamedElement;
 import com.siberika.idea.pascal.lang.stub.PascalSymbolIndex;
 import consulo.application.util.function.CommonProcessors;
-import consulo.application.util.function.Processor;
 import consulo.application.util.matcher.MinusculeMatcher;
 import consulo.application.util.matcher.NameUtil;
 import consulo.ide.navigation.ChooseByNameContributor;
@@ -15,9 +14,11 @@ import consulo.project.Project;
 import consulo.util.collection.SmartHashSet;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.function.Predicate;
+
 /**
- * Date: 3/14/13
- * Author: George Bakhtadze
+ * @since 2013-03-14
+ * @author George Bakhtadze
  */
 public class PascalChooseByNameContributor implements ChooseByNameContributor {
     @NotNull
@@ -37,16 +38,20 @@ public class PascalChooseByNameContributor implements ChooseByNameContributor {
         return processor.getResults().toArray(new NavigationItem[0]);
     }
 
-    public static void processByName(StubIndexKey<String, PascalNamedElement> indexKey, String pattern, Project project, boolean includeNonProjectItems, Processor<PascalNamedElement> processor) {
+    public static void processByName(StubIndexKey<String, PascalNamedElement> indexKey, String pattern, Project project, boolean includeNonProjectItems, Predicate<PascalNamedElement> processor) {
         MinusculeMatcher matcher = NameUtil.buildMatcher(pattern).build();
 
         final GlobalSearchScope scope = PascalClassByNameContributor.getScope(project, includeNonProjectItems);
-        StubIndex.getInstance().processAllKeys(indexKey, key -> {
-            if (matcher.matches(key)) {
-                StubIndex.getInstance().processElements(indexKey, key, project, scope, PascalNamedElement.class, processor);
-            }
-            return true;
-        }, scope, null);
+        StubIndex.getInstance().processAllKeys(
+            indexKey,
+            key -> {
+                if (matcher.matches(key)) {
+                    StubIndex.getInstance().processElements(indexKey, key, project, scope, PascalNamedElement.class, processor);
+                }
+                return true;
+            },
+            scope,
+            null
+        );
     }
-
 }

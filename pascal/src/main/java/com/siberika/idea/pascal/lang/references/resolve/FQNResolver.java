@@ -11,7 +11,6 @@ import com.siberika.idea.pascal.lang.references.ResolveUtil;
 import com.siberika.idea.pascal.lang.search.Helper;
 import com.siberika.idea.pascal.util.ModuleUtil;
 import com.siberika.idea.pascal.util.PsiUtil;
-import consulo.application.util.function.Processor;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
 import consulo.language.psi.SmartPsiElementPointer;
@@ -27,7 +26,6 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 abstract class FQNResolver {
-
     private static final Logger LOG = Logger.getInstance(FQNResolver.class);
 
     private final PasEntityScope scope;
@@ -308,15 +306,12 @@ abstract class FQNResolver {
     private boolean processHelperScopes(PasEntityScope scope) {
         AtomicBoolean result = new AtomicBoolean(true);
         if (scope instanceof PascalRecordDecl || scope instanceof PascalClassDecl) {
-            Helper.getQuery((PascalStructType) scope).forEach(new Processor<PascalStructType>() {
-                @Override
-                public boolean process(PascalStructType helper) {
-                    if (!processScope(helper, false)) {
-                        result.set(false);
-                        return false;
-                    } else {
-                        return true;
-                    }
+            Helper.getQuery((PascalStructType) scope).forEach(helper -> {
+                if (!processScope(helper, false)) {
+                    result.set(false);
+                    return false;
+                } else {
+                    return true;
                 }
             });
         }

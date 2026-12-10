@@ -278,7 +278,7 @@ public class PascalImportOptimizer implements ImportOptimizer {
         }
         DocUtil.runCommandLaterInWriteAction(
             module.getProject(),
-            ObjectPascalLocalize.actionReformat().get(),
+            ObjectPascalLocalize.actionReformat(),
             () -> {
                 for (PasUsesClause usesClause : PsiTreeUtil.findChildrenOfType(module, PasUsesClause.class)) {
                     PsiManager manager = usesClause.getManager();

@@ -7,8 +7,7 @@ import com.siberika.idea.pascal.util.SyncUtil;
 import consulo.annotation.component.ComponentScope;
 import consulo.annotation.component.ServiceAPI;
 import consulo.annotation.component.ServiceImpl;
-import consulo.application.ApplicationManager;
-import consulo.application.util.function.Processor;
+import consulo.application.ReadAction;
 import consulo.component.ProcessCanceledException;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.SmartPsiElementPointer;
@@ -35,7 +34,6 @@ import java.util.concurrent.locks.ReentrantLock;
 @ServiceImpl
 @Singleton
 public class ModuleService {
-
     private static final Logger LOG = Logger.getInstance(ModuleService.class);
 
     private static final ModuleService INSTANCE_DEFAULT = new ModuleService();
@@ -129,16 +127,14 @@ public class ModuleService {
         SyncUtil.doWithLock(cacheNameFileLock, () -> {
             cacheNameFileMap.clear();
             lastClearTimeNameFile = System.nanoTime();
-            ;
-            ApplicationManager.getApplication().runReadAction(() -> {
-                FileTypeIndex.processFiles(PPUFileType.INSTANCE, new Processor<VirtualFile>() {
-                    @Override
-                    public boolean process(VirtualFile file) {
-                        cacheNameFileMap.put(file.getNameWithoutExtension(), file);
-                        return true;
-                    }
-                }, GlobalSearchScope.moduleWithDependenciesAndLibrariesScope(module));
-            });
+            ReadAction.run(() -> FileTypeIndex.processFiles(
+                PPUFileType.INSTANCE,
+                file -> {
+                    cacheNameFileMap.put(file.getNameWithoutExtension(), file);
+                    return true;
+                },
+                GlobalSearchScope.moduleWithDependenciesAndLibrariesScope(module)
+            ));
         });
     }
 

@@ -7,7 +7,6 @@ import com.siberika.idea.pascal.lang.parser.PascalParserUtil;
 import com.siberika.idea.pascal.lang.psi.*;
 import com.siberika.idea.pascal.lang.psi.impl.*;
 import com.siberika.idea.pascal.lang.references.resolve.Resolve;
-import com.siberika.idea.pascal.lang.references.resolve.ResolveProcessor;
 import com.siberika.idea.pascal.lang.search.Helper;
 import com.siberika.idea.pascal.lang.stub.PasExportedRoutineStub;
 import com.siberika.idea.pascal.lang.stub.PasIdentStub;
@@ -17,8 +16,8 @@ import com.siberika.idea.pascal.sdk.BuiltinsParser;
 import com.siberika.idea.pascal.util.ModuleUtil;
 import com.siberika.idea.pascal.util.PsiUtil;
 import com.siberika.idea.pascal.util.StrUtil;
+import consulo.annotation.access.RequiredReadAction;
 import consulo.application.progress.ProgressManager;
-import consulo.application.util.function.Processor;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.StubBasedPsiElement;
 import consulo.language.psi.scope.GlobalSearchScope;
@@ -37,6 +36,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -66,12 +66,9 @@ public class ResolveUtil {
                     modules.addAll(StubIndex.getElements(PascalModuleIndex.KEY, namespace.toUpperCase() + dotKey, project, scope, PascalModule.class));
                 }
         } else {
-            Processor<String> processor = new Processor<String>() {
-                @Override
-                public boolean process(String key) {
-                    modules.addAll(StubIndex.getElements(PascalModuleIndex.KEY, key.toUpperCase(), project, scope, PascalModule.class));
-                    return true;
-                }
+            Predicate<String> processor = thisKey -> {
+                modules.addAll(StubIndex.getElements(PascalModuleIndex.KEY, thisKey.toUpperCase(), project, scope, PascalModule.class));
+                return true;
             };
             StubIndex.getInstance().processAllKeys(PascalModuleIndex.KEY, processor, scope, null);
         }
@@ -83,6 +80,7 @@ public class ResolveUtil {
 
     // retrieves type name and kind. Doesn't follow declaration recursively.
     @Nullable
+    @RequiredReadAction
     public static Pair<String, PasField.Kind> retrieveDeclarationType(@NotNull PascalNamedElement el) {
         PasTypeDecl typeDecl = null;
         PasTypeID typeId = null;
@@ -110,35 +108,33 @@ public class ResolveUtil {
         final String finalTypeName = typeName;
         AtomicReference<String> result = new AtomicReference<>(finalTypeName);
         ResolveContext ctx = new ResolveContext(PasField.TYPES_TYPE, true);
-        Resolve.resolveExpr(NamespaceRec.fromFQN(contextElement, finalTypeName), ctx,
-                new ResolveProcessor() {
-                    @Override
-                    public boolean process(final PasEntityScope originalScope, final PasEntityScope scope, final PasField pasField, final PasField.FieldType fieldType) {
-                        PsiElement el = pasField.getElement();
-                        el = el instanceof PasGenericTypeIdent ? el.getFirstChild() : el;
-                        if (el instanceof PascalIdentDecl) {
-                            PascalIdentDecl element = (PascalIdentDecl) el;
-                            String type = element.getTypeString();
-                            if ((type != null) && (PasField.Kind.TYPEALIAS == element.getTypeKind())) {                       // Alias
-                                type = StrUtil.getNamePart(type);
-                                if (type.equalsIgnoreCase(StrUtil.getNamePart(finalTypeName))) {                              // Pointing to self
-                                    result.set(type);
-                                    return false;
-                                } else {
-                                    result.set(resolveTypeAliasChain(type, element, recursionCount + 1));
-                                    return false;
-                                }
-                            } else {                                                                                          // Anonymous type or distinct alias
-                                result.set(StrUtil.getNamePart(finalTypeName));
-                                return false;
-                            }
-                        } else if (el instanceof PasNamedIdent) {
-                            result.set(StrUtil.getNamePart(((PascalNamedElement) el).getName()));
+        Resolve.resolveExpr(NamespaceRec.fromFQN(contextElement, finalTypeName),
+            ctx,
+            (originalScope, scope, pasField, fieldType) -> {
+                PsiElement el = pasField.getElement();
+                el = el instanceof PasGenericTypeIdent ? el.getFirstChild() : el;
+                if (el instanceof PascalIdentDecl element) {
+                    String type = element.getTypeString();
+                    if (type != null && PasField.Kind.TYPEALIAS == element.getTypeKind()) {                       // Alias
+                        type = StrUtil.getNamePart(type);
+                        if (type.equalsIgnoreCase(StrUtil.getNamePart(finalTypeName))) {                              // Pointing to self
+                            result.set(type);
+                            return false;
+                        } else {
+                            result.set(resolveTypeAliasChain(type, element, recursionCount + 1));
                             return false;
                         }
-                        return true;
+                    } else {                                                                                          // Anonymous type or distinct alias
+                        result.set(StrUtil.getNamePart(finalTypeName));
+                        return false;
                     }
-                });
+                } else if (el instanceof PasNamedIdent namedId) {
+                    result.set(StrUtil.getNamePart(namedId.getName()));
+                    return false;
+                }
+                return true;
+            }
+        );
         return result.get();
     }
 
@@ -155,6 +151,7 @@ public class ResolveUtil {
         }
     }
 
+    @RequiredReadAction
     private static Pair<String, PasField.Kind> retrieveAnonymousType(PasTypeDecl typeDecl) {
         PsiElement type = typeDecl.getFirstChild();
         if (type.getClass() == PasClassTypeTypeDeclImpl.class) {
