@@ -10,12 +10,12 @@ import com.siberika.idea.pascal.lang.search.PascalDefinitionsSearch;
 import com.siberika.idea.pascal.util.DocUtil;
 import com.siberika.idea.pascal.util.EditorUtil;
 import com.siberika.idea.pascal.util.PsiUtil;
-import consulo.application.util.function.Processor;
+import consulo.annotation.access.RequiredReadAction;
+import consulo.annotation.access.RequiredWriteAction;
 import consulo.codeEditor.Editor;
 import consulo.codeEditor.ScrollType;
 import consulo.document.Document;
 import consulo.language.editor.inspection.ProblemDescriptor;
-import consulo.language.editor.inspection.ProblemHighlightType;
 import consulo.language.editor.inspection.ProblemsHolder;
 import consulo.language.psi.PsiDocumentManager;
 import consulo.language.psi.PsiFile;
@@ -33,10 +33,9 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 
-@SuppressWarnings("Convert2Lambda")
 public class NotImplementedInspection extends PascalLocalInspectionBase {
-
     @Override
+    @RequiredReadAction
     protected void checkClass(PasClassTypeDecl classTypeDecl, ProblemsHolder holder, boolean isOnTheFly) {
         PasClassParent classParent = classTypeDecl.getClassParent();
         if ((null != classParent) && hasNoDescendants(classTypeDecl)) {
@@ -50,19 +49,20 @@ public class NotImplementedInspection extends PascalLocalInspectionBase {
                     PasEntityScope scope = routine.getContainingScope();
                     String scopeName = scope != null ? ResolveUtil.cleanupName(scope.getName()) + "." : "";
                     name = scopeName + name;
-                    holder.registerProblem(holder.getManager().createProblemDescriptor(
-                        classParent,
-                        ObjectPascalLocalize.inspectionWarnMethodsNotImplemented(name).get(),
-                        true,
-                        ProblemHighlightType.GENERIC_ERROR_OR_WARNING,
-                        isOnTheFly,
-                        new ImplementMethodFix(routine)
-                    ));
+                    holder.registerProblem(holder.getManager()
+                        .newProblemDescriptor(ObjectPascalLocalize.inspectionWarnMethodsNotImplemented(name))
+                        .range(classParent)
+                        .showTooltip(true)
+                        .onTheFly(isOnTheFly)
+                        .withFix(new ImplementMethodFix(routine))
+                        .create()
+                    );
                 }
             }
         }
     }
 
+    @RequiredReadAction
     private void processClass(
         List<PasExportedRoutine> result,
         SmartHashSet<PascalStructType> processed,
@@ -92,6 +92,7 @@ public class NotImplementedInspection extends PascalLocalInspectionBase {
         }
     }
 
+    @RequiredReadAction
     private void processInterface(
         List<PasExportedRoutine> result,
         SmartHashSet<PascalStructType> processed,
@@ -119,12 +120,7 @@ public class NotImplementedInspection extends PascalLocalInspectionBase {
     }
 
     private boolean hasNoDescendants(PasClassTypeDecl classTypeDecl) {
-        return PascalDefinitionsSearch.processDescendingStructs(classTypeDecl, false, new Processor<>() {
-            @Override
-            public boolean process(PasEntityScope pascalStructType) {
-                return false;
-            }
-        });
+        return PascalDefinitionsSearch.processDescendingStructs(classTypeDecl, false, t -> false);
     }
 
     @Nonnull
@@ -142,12 +138,14 @@ public class NotImplementedInspection extends PascalLocalInspectionBase {
 
         @Nonnull
         @Override
+        @RequiredReadAction
         public LocalizeValue getName() {
             PasExportedRoutine routine = routinePtr != null ? routinePtr.getElement() : null;
             return ObjectPascalLocalize.actionImplementMethod(routine != null ? routine.getCanonicalName() : "?");
         }
 
         @Override
+        @RequiredWriteAction
         public void applyFix(@Nonnull Project project, @Nonnull ProblemDescriptor descriptor) {
             PasExportedRoutine routine = routinePtr != null ? routinePtr.getElement() : null;
             PasEntityScope scope = PsiTreeUtil.getParentOfType(descriptor.getPsiElement(), PasEntityScope.class);

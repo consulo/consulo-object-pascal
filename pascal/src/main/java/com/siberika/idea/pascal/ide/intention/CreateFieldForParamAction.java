@@ -8,8 +8,8 @@ import com.siberika.idea.pascal.lang.psi.*;
 import com.siberika.idea.pascal.lang.psi.impl.PasField;
 import com.siberika.idea.pascal.lang.psi.impl.RoutineUtil;
 import com.siberika.idea.pascal.util.PsiUtil;
+import consulo.annotation.access.RequiredReadAction;
 import consulo.application.ApplicationManager;
-import consulo.application.util.function.Processor;
 import consulo.application.util.query.Query;
 import consulo.codeEditor.Editor;
 import consulo.language.editor.intention.BaseElementAtCaretIntentionAction;
@@ -98,6 +98,7 @@ class CreateFieldForParamAction extends BaseElementAtCaretIntentionAction {
         return null;
     }
 
+    @RequiredReadAction
     static void addParamAssignment(PasEntityScope classScope, PascalRoutine routine, PascalNamedElement namedElement, String fieldName) {
         if (routine instanceof PascalExportedRoutine) {
             PsiElement element = SectionToggle.retrieveImplementation(routine, true);
@@ -150,21 +151,16 @@ class CreateFieldForParamAction extends BaseElementAtCaretIntentionAction {
         return StringUtil.capitalize(name);
     }
 
+    @RequiredReadAction
     private static PascalNamedElement getAssignment(PascalNamedElement element) {
         Query<PsiReference> usages = ReferencesSearch.search(element, new LocalSearchScope(element.getContainingFile()));
         AtomicReference<PascalNamedElement> result = new AtomicReference<>();
-        usages.forEach(new Processor<PsiReference>() {
-            @Override
-            public boolean process(PsiReference psiReference) {
-                PsiElement el = psiReference.getElement();
-                if (el instanceof PascalNamedElement) {
-                    if (ContextUtil.isAssignLeftPart((PascalNamedElement) el)) {
-                        result.set((PascalNamedElement) el);
-                        return false;
-                    }
-                }
-                return true;
+        usages.forEach(psiReference -> {
+            if (psiReference.getElement() instanceof PascalNamedElement namedElem && ContextUtil.isAssignLeftPart(namedElem)) {
+                result.set(namedElem);
+                return false;
             }
+            return true;
         });
         return result.get();
     }
@@ -176,5 +172,4 @@ class CreateFieldForParamAction extends BaseElementAtCaretIntentionAction {
         PasBlockBody blockBody = block != null ? block.getBlockBody() : null;
         return blockBody != null ? blockBody.getCompoundStatement() : null;
     }
-
 }

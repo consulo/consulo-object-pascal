@@ -1,6 +1,5 @@
 package com.siberika.idea.pascal.editor.completion;
 
-import com.siberika.idea.pascal.PascalIcons;
 import com.siberika.idea.pascal.PascalLanguage;
 import com.siberika.idea.pascal.editor.ContextAwareVirtualFile;
 import com.siberika.idea.pascal.editor.refactoring.PascalNameSuggestionProvider;
@@ -19,8 +18,8 @@ import com.siberika.idea.pascal.lang.search.GotoSuper;
 import com.siberika.idea.pascal.lang.stub.PascalUnitSymbolIndex;
 import com.siberika.idea.pascal.util.DocUtil;
 import com.siberika.idea.pascal.util.PsiUtil;
+import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.component.ExtensionImpl;
-import consulo.application.util.function.Processor;
 import consulo.language.Language;
 import consulo.language.ast.ASTNode;
 import consulo.language.ast.IElementType;
@@ -33,7 +32,7 @@ import consulo.language.impl.psi.LeafPsiElement;
 import consulo.language.pattern.PlatformPatterns;
 import consulo.language.psi.*;
 import consulo.language.psi.util.PsiTreeUtil;
-import consulo.language.util.ProcessingContext;
+import consulo.platform.base.icon.PlatformIconGroup;
 import consulo.util.lang.StringUtil;
 import jakarta.annotation.Nonnull;
 import org.jetbrains.annotations.NotNull;
@@ -44,7 +43,6 @@ import static com.siberika.idea.pascal.lang.context.CodePlace.*;
 
 @ExtensionImpl
 public class PascalCtxCompletionContributor extends CompletionContributor {
-
     private static final Map<IElementType, TokenSet> DO_THEN_OF_MAP = initDoThenOfMap();
 
     @Override
@@ -58,11 +56,11 @@ public class PascalCtxCompletionContributor extends CompletionContributor {
         context.setDummyIdentifier(PasField.DUMMY_IDENTIFIER);
     }
 
-    @SuppressWarnings("unchecked")
     public PascalCtxCompletionContributor() {
-        extend(CompletionType.BASIC, PlatformPatterns.psiElement().withLanguage(PascalLanguage.INSTANCE), new CompletionProvider() {
-            @Override
-            public void addCompletions(@NotNull CompletionParameters parameters, ProcessingContext context, @NotNull CompletionResultSet result) {
+        extend(
+            CompletionType.BASIC,
+            PlatformPatterns.psiElement().withLanguage(PascalLanguage.INSTANCE),
+            (parameters, context, result) -> {
                 Context ctx = new Context(parameters.getOriginalPosition(), parameters.getPosition(), parameters.getOriginalFile());
 
                 EntityCompletionContext completionContext = new EntityCompletionContext(ctx, parameters);
@@ -75,7 +73,8 @@ public class PascalCtxCompletionContributor extends CompletionContributor {
 
                 if (isContextAwareVirtualFile(result, completionContext)) {
                     return;
-                } else if (parameters.getOriginalPosition() instanceof PsiComment) {
+                }
+                else if (parameters.getOriginalPosition() instanceof PsiComment) {
                     PascalCompletionInComment.handleComments(result, parameters);
                     result.stopHere();
                     return;
@@ -94,10 +93,18 @@ public class PascalCtxCompletionContributor extends CompletionContributor {
                 handleStruct(result, completionContext);
 
                 if (ctx.getPrimary() == UNKNOWN) {
-                    CompletionUtil.appendTokenSetIfAbsent(result, CompletionUtil.MODULE_HEADERS, parameters.getOriginalFile(),
-                            PasProgramModuleHead.class, PasUnitModuleHead.class, PasLibraryModuleHead.class, PasPackageModuleHead.class);
+                    CompletionUtil.appendTokenSetIfAbsent(
+                        result,
+                        CompletionUtil.MODULE_HEADERS,
+                        parameters.getOriginalFile(),
+                        PasProgramModuleHead.class,
+                        PasUnitModuleHead.class,
+                        PasLibraryModuleHead.class,
+                        PasPackageModuleHead.class
+                    );
                     result.caseInsensitive().addElement(CompletionUtil.getElement("begin "));
-                } else if (ctx.getPrimary() == MODULE_HEADER) {
+                }
+                else if (ctx.getPrimary() == MODULE_HEADER) {
                     handleModuleSection(result, parameters);
                 }
                 if (ctx.getPrimary() == USES) {
@@ -108,9 +115,10 @@ public class PascalCtxCompletionContributor extends CompletionContributor {
 
                 result.restartCompletionWhenNothingMatches();
             }
-        });
+        );
     }
 
+    @RequiredReadAction
     private static PasEntityScope getInheritedScope(PsiElement originalPos) {
         PasEntityScope nearestScope = PsiTreeUtil.getParentOfType(originalPos, PasEntityScope.class);
 
@@ -119,17 +127,16 @@ public class PascalCtxCompletionContributor extends CompletionContributor {
 
             if (oPrev != null) {
                 PsiElement deepestFirst = PsiTreeUtil.getDeepestFirst(oPrev);
-                if (deepestFirst instanceof LeafPsiElement && ((LeafPsiElement) deepestFirst).getElementType() == PasTypes.INHERITED) {
+                if (deepestFirst instanceof LeafPsiElement leafPsiElement && leafPsiElement.getElementType() == PasTypes.INHERITED) {
                     return nearestScope.getContainingScope();
                 }
-            } else if (originalPos instanceof LeafPsiElement) {
-                if (((LeafPsiElement) originalPos).getElementType() == PasTypes.NAME) {
+            } else if (originalPos instanceof LeafPsiElement leafPsiElement) {
+                if (leafPsiElement.getElementType() == PasTypes.NAME) {
                     PasStatement parent = PsiTreeUtil.getParentOfType(originalPos, PasStatement.class);
-                    if (parent != null) {
-                        PsiElement deepestFirst = PsiTreeUtil.getDeepestFirst(parent);
-                        if (deepestFirst instanceof LeafPsiElement && ((LeafPsiElement) deepestFirst).getElementType() == PasTypes.INHERITED) {
-                            return nearestScope.getContainingScope();
-                        }
+                    if (parent != null
+                        && PsiTreeUtil.getDeepestFirst(parent) instanceof LeafPsiElement deepestFirst
+                        && deepestFirst.getElementType() == PasTypes.INHERITED) {
+                        return nearestScope.getContainingScope();
                     }
                 }
             }
@@ -138,31 +145,32 @@ public class PascalCtxCompletionContributor extends CompletionContributor {
     }
 
     //TODO: move the logic to resolving code
+    @RequiredReadAction
     private boolean handleInherited(CompletionResultSet result, EntityCompletionContext completionContext) {
         PasEntityScope scope = getInheritedScope(completionContext.completionParameters.getOriginalPosition());
         if (!(scope instanceof PascalStructType)) {
             return false;
         }
 
-        GotoSuper.searchForStruct((PascalStructType) scope).forEach(new Processor<PasEntityScope>() {
-            @Override
-            public boolean process(PasEntityScope parent) {
-                for (PasField field : parent.getAllFields()) {
-                    if (field.fieldType == PasField.FieldType.ROUTINE) {
-                        //filter out strict private methods as well as private ones from other units
-                        if (field.visibility != PasField.Visibility.STRICT_PRIVATE && (field.visibility != PasField.Visibility.PRIVATE || isFromSameUnit(field, completionContext.completionParameters.getOriginalFile()))) {
-                            FieldCollectProcessor.fieldToEntity(result, field, completionContext);
-                        }
+        GotoSuper.searchForStruct((PascalStructType) scope).forEach(parent -> {
+            for (PasField field : parent.getAllFields()) {
+                if (field.fieldType == PasField.FieldType.ROUTINE) {
+                    //filter out strict private methods as well as private ones from other units
+                    if (field.visibility != PasField.Visibility.STRICT_PRIVATE
+                        && (field.visibility != PasField.Visibility.PRIVATE || isFromSameUnit(field, completionContext.completionParameters.getOriginalFile()))) {
+                        FieldCollectProcessor.fieldToEntity(result, field, completionContext);
                     }
                 }
-                return true;
             }
+            return true;
         });
         return true;
     }
 
+    @RequiredReadAction
     private boolean isFromSameUnit(PasField field, PsiFile file) {
-        return PsiUtil.isSmartPointerValid(field.getElementPtr()) && (PsiManager.getInstance(file.getProject()).areElementsEquivalent(file, field.getElementPtr().getContainingFile()));
+        return PsiUtil.isSmartPointerValid(field.getElementPtr())
+            && PsiManager.getInstance(file.getProject()).areElementsEquivalent(file, field.getElementPtr().getContainingFile());
     }
 
     private static void handleSuggestions(CompletionResultSet result, EntityCompletionContext completionContext) {
@@ -171,6 +179,7 @@ public class PascalCtxCompletionContributor extends CompletionContributor {
         }
     }
 
+    @RequiredReadAction
     private static void handleDeclarations(CompletionResultSet result, EntityCompletionContext completionContext) {
         Context ctx = completionContext.context;
         if (ctx.getPrimary() == TYPE_ID) {
@@ -232,6 +241,7 @@ public class PascalCtxCompletionContributor extends CompletionContributor {
         }
     }
 
+    @RequiredReadAction
     private static void handleConstant(CompletionResultSet result, EntityCompletionContext completionContext) {
         PsiElement decl = completionContext.context.getPosition();
         if (decl instanceof PasConstDeclaration) {
@@ -245,13 +255,14 @@ public class PascalCtxCompletionContributor extends CompletionContributor {
                 String content = CompletionUtil.getRecordConstText((PasRecordDecl) scope);
                 int caretOffset = content.indexOf(DocUtil.PLACEHOLDER_CARET);
                 content = content.replaceAll(DocUtil.PLACEHOLDER_CARET, "");
-                LookupElement el = LookupElementBuilder.create(scope, content).withIcon(PascalIcons.RECORD)
+                LookupElement el = LookupElementBuilder.create(scope, content).withIcon(PlatformIconGroup.nodesRecord())
                         .withInsertHandler(new CaretAdjustInsertHandler(completionContext.completionParameters.getEditor().getCaretModel().getOffset() + caretOffset));
                 result.caseInsensitive().addElement(PrioritizedLookupElement.withPriority(el, 100));
             }
         }
     }
 
+    @RequiredReadAction
     private static void handleStruct(CompletionResultSet result, EntityCompletionContext completionContext) {
         Context ctx = completionContext.context;
         if (ctx.getPrimary() == PROPERTY_SPECIFIER) {
@@ -269,24 +280,23 @@ public class PascalCtxCompletionContributor extends CompletionContributor {
                 CompletionUtil.appendTokenSet(result, CompletionUtil.STRUCT_DECLARATIONS, 0);
                 CompletionUtil.appendText(result, "class ");
                 CompletionUtil.appendTokenSet(result, CompletionUtil.DECLARATIONS_LOCAL, 0);
-            } else {
-                if (ctx.getPosition() instanceof PasClassField) {
-                    PsiElement routine = PsiTreeUtil.skipSiblingsBackward(ctx.getPosition(), PsiWhiteSpace.class, PsiComment.class);
-                    if (routine instanceof PasExportedRoutine) {
-                        TokenSet directives = CompletionUtil.DIRECTIVE_METHOD;
-                        for (PasFunctionDirective functionDirective : ((PasExportedRoutine) routine).getFunctionDirectiveList()) {
-                            PsiElement dirElement = functionDirective.getFirstChild();
-                            if (dirElement != null) {
-                                directives = TokenSet.andNot(directives, TokenSet.create(dirElement.getNode().getElementType()));
-                            }
+            } else if (ctx.getPosition() instanceof PasClassField classField) {
+                PsiElement routine = PsiTreeUtil.skipSiblingsBackward(classField, PsiWhiteSpace.class, PsiComment.class);
+                if (routine instanceof PasExportedRoutine exportedRoutine) {
+                    TokenSet directives = CompletionUtil.DIRECTIVE_METHOD;
+                    for (PasFunctionDirective functionDirective : exportedRoutine.getFunctionDirectiveList()) {
+                        PsiElement dirElement = functionDirective.getFirstChild();
+                        if (dirElement != null) {
+                            directives = TokenSet.andNot(directives, TokenSet.create(dirElement.getNode().getElementType()));
                         }
-                        CompletionUtil.appendTokenSet(result, directives, 0);
                     }
+                    CompletionUtil.appendTokenSet(result, directives, 0);
                 }
             }
         }
     }
 
+    @RequiredReadAction
     private static boolean isContextAwareVirtualFile(CompletionResultSet result, EntityCompletionContext completionContext) {
         Context ctx = completionContext.context;
         PsiFile file = ctx.getFile();
@@ -386,10 +396,10 @@ public class PascalCtxCompletionContributor extends CompletionContributor {
         return result;
     }
 
+    @RequiredReadAction
     private static void handleModuleSection(CompletionResultSet result, CompletionParameters parameters) {
         PsiElement pos = PsiUtil.skipToExpressionParent(parameters.getPosition());
-        if (pos instanceof PascalModule) {
-            PascalModule module = (PascalModule) pos;
+        if (pos instanceof PascalModule module) {
             switch (module.getModuleType()) {
                 case UNIT: {
                     if (pos.getTextRange().getStartOffset() < parameters.getOffset()) {
@@ -435,10 +445,12 @@ public class PascalCtxCompletionContributor extends CompletionContributor {
 
     private static void addFromUnrelatedUnits(CompletionResultSet result, EntityCompletionContext completionContext, Set<PasField.FieldType> fieldTypes, String pattern) {
         if (StringUtil.isNotEmpty(pattern) && completionContext.isUnrelatedUnitsEnabled()) {
-            PascalChooseByNameContributor.processByName(PascalUnitSymbolIndex.KEY, pattern.replaceAll("_", ""),
-                    completionContext.completionParameters.getOriginalFile().getProject(), true, new Processor<PascalNamedElement>() {
-                @Override
-                public boolean process(PascalNamedElement namedElement) {
+            PascalChooseByNameContributor.processByName(
+                PascalUnitSymbolIndex.KEY,
+                pattern.replaceAll("_", ""),
+                completionContext.completionParameters.getOriginalFile().getProject(),
+                true,
+                namedElement -> {
                     if (!fieldTypes.contains(namedElement.getType()) || !(namedElement instanceof HasUniqueName) || !namedElement.isExported()) {
                         return true;
                     }
@@ -448,17 +460,26 @@ public class PascalCtxCompletionContributor extends CompletionContributor {
                         return true;
                     }
                     LookupElement lookupElement;
-                    LookupElementBuilder el = CompletionUtil.createLookupElement(completionContext.completionParameters, namedElement, unitName);
+                    LookupElementBuilder el = CompletionUtil.createLookupElement(
+                        completionContext.completionParameters,
+                        namedElement,
+                        unitName
+                    );
                     if (el != null) {
                         lookupElement = el.appendTailText(" : " + namedElement.getType().toString().toLowerCase(), true).
-                                withCaseSensitivity(true).withTypeText("+ " + unitName, false);
-                        int priority = completionContext.calcPriority(lookupElement.getLookupString(), namedElement.getName(), namedElement.getType(), true);
+                            withCaseSensitivity(true).withTypeText("+ " + unitName, false);
+                        int priority = completionContext.calcPriority(
+                            lookupElement.getLookupString(),
+                            namedElement.getName(),
+                            namedElement.getType(),
+                            true
+                        );
                         lookupElement = priority != 0 ? PrioritizedLookupElement.withPriority(lookupElement, priority) : lookupElement;
                         result.caseInsensitive().addElement(lookupElement);
                     }
                     return true;
                 }
-            });
+            );
         }
     }
 

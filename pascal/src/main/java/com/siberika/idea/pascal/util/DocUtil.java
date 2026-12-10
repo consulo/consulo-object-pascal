@@ -1,8 +1,8 @@
 package com.siberika.idea.pascal.util;
 
-import com.siberika.idea.pascal.PascalBundle;
 import com.siberika.idea.pascal.lang.psi.PasModule;
-import consulo.application.ApplicationManager;
+import consulo.annotation.access.RequiredReadAction;
+import consulo.annotation.access.RequiredWriteAction;
 import consulo.codeEditor.Editor;
 import consulo.codeEditor.ScrollType;
 import consulo.document.Document;
@@ -11,8 +11,9 @@ import consulo.language.codeStyle.CodeStyleManager;
 import consulo.language.editor.template.Template;
 import consulo.language.editor.template.TemplateBuilderFactory;
 import consulo.language.editor.template.TextExpression;
-import consulo.language.editor.template.Variable;
 import consulo.language.psi.*;
+import consulo.localize.LocalizeValue;
+import consulo.object.pascal.localize.ObjectPascalLocalize;
 import consulo.project.Project;
 import consulo.undoRedo.CommandProcessor;
 import consulo.undoRedo.UndoConfirmationPolicy;
@@ -25,8 +26,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Author: George Bakhtadze
- * Date: 08/12/2015
+ * @author George Bakhtadze
+ * @since 2015-12-08
  */
 public class DocUtil {
     public static final Pattern RE_LF = Pattern.compile("\n");
@@ -81,37 +82,32 @@ public class DocUtil {
     }
 
     public static void reformatInSeparateCommand(@NotNull final Project project, @NotNull final PsiFile file, @NotNull final Editor editor) {
-        runCommandLaterInWriteAction(project, PascalBundle.message("action.reformat"), new Runnable() {
-            @Override
-            public void run() {
-                PsiElement el = file.findElementAt(editor.getCaretModel().getOffset());
-                el = PsiUtil.skipToExpressionParent(el);
-                PsiManager manager = el != null ? el.getManager() : null;
-                if ((el != null) && (manager != null)) {
-                    CodeStyleManager.getInstance(manager).reformatRange(file, el.getTextRange().getStartOffset(), el.getTextRange().getEndOffset(), true);
-                }
+        runCommandLaterInWriteAction(project, ObjectPascalLocalize.actionReformat(), () -> {
+            PsiElement el = file.findElementAt(editor.getCaretModel().getOffset());
+            el = PsiUtil.skipToExpressionParent(el);
+            PsiManager manager = el != null ? el.getManager() : null;
+            if (el != null && manager != null) {
+                CodeStyleManager.getInstance(manager).reformatRange(file, el.getTextRange().getStartOffset(), el.getTextRange().getEndOffset(), true);
             }
         });
     }
 
+    @RequiredReadAction
     public static void reformat(@NotNull final PsiElement block, boolean inSeparateCommand) {
         Runnable r = getReformatCode(block);
         if (inSeparateCommand) {
-            runCommandLaterInWriteAction(block.getProject(), PascalBundle.message("action.reformat"), r);
+            runCommandLaterInWriteAction(block.getProject(), ObjectPascalLocalize.actionReformat(), r);
         } else {
             r.run();
         }
     }
 
     private static Runnable getReformatCode(final PsiElement element) {
-        return new Runnable() {
-            @Override
-            public void run() {
-                PsiManager manager = element.getManager();
-                PsiElement parent = element.getParent();
-                if ((manager != null) && (parent != null) && (parent.getNode() != null)) {
-                    CodeStyleManager.getInstance(manager).reformatNewlyAddedElement(parent.getNode(), element.getNode());
-                }
+        return () -> {
+            PsiManager manager = element.getManager();
+            PsiElement parent = element.getParent();
+            if (manager != null && parent != null && parent.getNode() != null) {
+                CodeStyleManager.getInstance(manager).reformatNewlyAddedElement(parent.getNode(), element.getNode());
             }
         };
     }
@@ -132,29 +128,22 @@ public class DocUtil {
     }
 
     public static void reformatRange(final PasModule module, final int start, final int end) {
-        runCommandLaterInWriteAction(module.getProject(), PascalBundle.message("action.reformat"), new Runnable() {
-            @Override
-            public void run() {
-                PsiManager manager = module.getManager();
-                if (manager != null) {
-                    CodeStyleManager.getInstance(manager).reformatRange(module, start, end, true);
-                }
+        runCommandLaterInWriteAction(module.getProject(), ObjectPascalLocalize.actionReformat(), () -> {
+            PsiManager manager = module.getManager();
+            if (manager != null) {
+                CodeStyleManager.getInstance(manager).reformatRange(module, start, end, true);
             }
         });
     }
 
-    public static void runCommandLaterInWriteAction(@NotNull final Project project, @NotNull final String name, final Runnable runnable) {
-        ApplicationManager.getApplication().invokeLater(new Runnable() {
-            @Override
-            public void run() {
-                ApplicationManager.getApplication().runWriteAction(new Runnable() {
-                    @Override
-                    public void run() {
-                        CommandProcessor.getInstance().executeCommand(project, runnable, name, null, UndoConfirmationPolicy.DO_NOT_REQUEST_CONFIRMATION);
-                    }
-                });
-            }
-        });
+    public static void runCommandLaterInWriteAction(@NotNull final Project project, @NotNull final LocalizeValue name, @RequiredWriteAction final Runnable runnable) {
+        CommandProcessor.getInstance().newCommand()
+            .project(project)
+            .name(name)
+            .undoConfirmationPolicy(UndoConfirmationPolicy.DO_NOT_REQUEST_CONFIRMATION)
+            .inWriteAction()
+            .inLater()
+            .run(runnable);
     }
 
     public static Document getDocument(PsiElement parent) {
@@ -195,6 +184,7 @@ public class DocUtil {
 
     private static final Pattern EMPTY_TEXT = Pattern.compile("(\\s*(\\{.*}|\\(\\*.*\\*\\)))*\\s*");
 
+    @RequiredReadAction
     public static boolean isFirstOnLine(Editor editor, PsiElement element) {
         Document d = editor.getDocument();
         int offs = element.getTextRange().getStartOffset();
@@ -204,6 +194,7 @@ public class DocUtil {
         return EMPTY_TEXT.matcher(text).matches();
     }
 
+    @RequiredReadAction
     public static boolean isSingleLine(@NotNull Document document, @NotNull PsiElement element) {
         return isSingleLine(document, element.getTextRange());
     }
@@ -212,11 +203,11 @@ public class DocUtil {
         return document.getLineNumber(range.getStartOffset()) == document.getLineNumber(range.getEndOffset());
     }
 
+    @RequiredReadAction
     public static boolean isLineEmpty(Document document, PsiFile file, int line) {
         int start = document.getLineStartOffset(line);
         int end = document.getLineEndOffset(line);
-        PsiElement startEl = file.findElementAt(start);
-        return (startEl instanceof PsiWhiteSpace) && (startEl == file.findElementAt(end));
+        return file.findElementAt(start) instanceof PsiWhiteSpace whiteSpace && whiteSpace == file.findElementAt(end);
     }
 
     public static String getWholeLineAt(Document doc, int offset) {
@@ -229,6 +220,7 @@ public class DocUtil {
         return doc.getText(TextRange.create(st, end));
     }
 
+    @RequiredReadAction
     public static String getLocation(Document doc, PsiElement element) {
         int line = doc.getLineNumber(element.getTextRange().getStartOffset());
         PsiFile file = element.getContainingFile();
@@ -236,6 +228,7 @@ public class DocUtil {
         return String.format("%s:%d", name, line + 1);
     }
 
+    @RequiredReadAction
     public static Integer getElementLine(PsiElement element) {
         PsiFile file = element.getContainingFile();
         Document doc = file != null ? PsiDocumentManager.getInstance(element.getProject()).getDocument(file) : null;

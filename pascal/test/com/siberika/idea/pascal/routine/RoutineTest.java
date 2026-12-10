@@ -1,7 +1,6 @@
 package com.siberika.idea.pascal.routine;
 
 import com.intellij.testFramework.fixtures.LightPlatformCodeInsightFixtureTestCase;
-import com.intellij.util.Processor;
 import com.siberika.idea.pascal.lang.psi.PasEntityScope;
 import com.siberika.idea.pascal.lang.psi.PascalNamedElement;
 import com.siberika.idea.pascal.lang.psi.PascalRoutine;
@@ -32,12 +31,9 @@ public class RoutineTest extends LightPlatformCodeInsightFixtureTestCase {
         myFixture.configureByFiles("findSubMethods.pas");
         PasEntityScope parent = TestUtil.findClass(Objects.requireNonNull(PsiUtil.getElementPasModule(myFixture.getFile())), "TParent");
         PasField r = parent.getField("test");
-        PascalDefinitionsSearch.findImplementations((r.getElement()).getNameIdentifier(), new Processor<PasEntityScope>() {
-            @Override
-            public boolean process(PasEntityScope element) {
-                assertEquals(TestUtil.findClass(Objects.requireNonNull(PsiUtil.getElementPasModule(myFixture.getFile())), "TChild"), element.getContainingScope());
-                return false;
-            }
+        PascalDefinitionsSearch.findImplementations((r.getElement()).getNameIdentifier(), element -> {
+            assertEquals(TestUtil.findClass(Objects.requireNonNull(PsiUtil.getElementPasModule(myFixture.getFile())), "TChild"), element.getContainingScope());
+            return false;
         });
     }
 
