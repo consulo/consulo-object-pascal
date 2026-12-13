@@ -245,7 +245,7 @@ public class PascalParserUtil extends GeneratedParserUtilBase {
             }
 
             @Override
-            public @Nullable Image getIcon(boolean unused) {
+            public @Nullable Image getIcon() {
                 if (element instanceof PascalIdentDeclImpl idDecl) {
                     PasIdentStub stub = idDecl.retrieveStub();
                     PasField.FieldType type = stub != null ? stub.getType() : PsiUtil.getFieldType(element);
