@@ -35,7 +35,7 @@ public class PreserveCaretTemplateAdapter extends TemplateEditingAdapter {
         if ((editor != null) && (editor.getProject() != null) && (file != null) && marker.isValid()) {
             editor.getCaretModel().moveToOffset(marker.getStartOffset());
             editor.getScrollingModel().scrollToCaret(ScrollType.MAKE_VISIBLE);
-            FileEditorManager.getInstance(editor.getProject()).openFile(file.getVirtualFile(), true, true);
+            FileEditorManager.getInstance(editor.getProject()).openFileAsync(file.getVirtualFile(), true, true);
             DocUtil.reformat(elementToReformat, true);
             if (actionDeclare != null) {
                 actionDeclare.afterExecution(editor, file, state);

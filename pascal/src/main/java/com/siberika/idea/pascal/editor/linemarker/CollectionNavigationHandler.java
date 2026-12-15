@@ -1,5 +1,6 @@
 package com.siberika.idea.pascal.editor.linemarker;
 
+import consulo.navigation.NavigationRunner;
 import com.siberika.idea.pascal.PascalBundle;
 import com.siberika.idea.pascal.util.EditorUtil;
 import consulo.annotation.access.RequiredReadAction;
@@ -112,7 +113,7 @@ public abstract class CollectionNavigationHandler<T extends PsiElement> implemen
             ItemWithPresentation<PsiElement> only = getTheOnlyOneElement();
             PsiElement oneElement = only == null ? null : only.dereference();
             if (oneElement instanceof NavigatablePsiElement navigatable) {
-                navigatable.navigate(true);
+                NavigationRunner.navigate(navigatable.getProject(), navigatable, true);
                 myPopup.cancel();
             }
         }

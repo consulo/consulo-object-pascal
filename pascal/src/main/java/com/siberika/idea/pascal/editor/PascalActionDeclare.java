@@ -1,5 +1,6 @@
 package com.siberika.idea.pascal.editor;
 
+import jakarta.annotation.Nullable;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Iterables;
 import com.siberika.idea.pascal.ide.actions.SectionToggle;
@@ -106,65 +107,105 @@ public abstract class PascalActionDeclare extends BaseIntentionAction {
             final List<FixActionData> sorted = new SmartList<>(fixActionDataArray);
             Collections.sort(sorted);
             final RangeMarker marker = document.createRangeMarker(editor.getCaretModel().getOffset(), editor.getCaretModel().getOffset());
-            WriteCommandAction.runWriteCommandAction(project, () -> {
-                    Editor globalTemplateEditor = null;
-                    boolean templated = false;
-                    for (final FixActionData actionData : sorted) {
-                        calcData(file, actionData);
-                        templated =
-                            templated | (actionData.dataType == FixActionData.DataType.TEMPLATE) | (actionData.dataType == FixActionData.DataType.COMPLEX_TEMPLATE);
-                        if (!StringUtil.isEmpty(actionData.text)) {
-                            Document doc = DocUtil.getDocument(actionData.parent);
-                            final Editor edit;
-                            if ((doc != null) && (doc != document)) {                                        // Another document, open editor
-                                edit = FileEditorManager.getInstance(project).openTextEditor(
-                                    OpenFileDescriptorFactory.getInstance(project)
-                                        .newBuilder(actionData.parent.getContainingFile().getVirtualFile())
-                                        .offset(actionData.offset)
-                                        .build(), true);
-                            }
-                            else {
-                                if (actionData.parent.getContainingFile() != file) {
-                                    EditorUtil.showErrorHint(ObjectPascalLocalize.actionErrorCantmodify(), EditorUtil.getHintPos(editor));
-                                    // Another file without document
-                                    return;
+            applyFrom(project, editor, file, marker, sorted, 0, null, new boolean[1], new Editor[1]);
+        });
+    }
 
-                                }
-                                doc = document;
-                                edit = editor;
+    /**
+     * Applies the actions starting from the given one. An action which changes another file stops the pass: the editor of
+     * that file is opened first, and the rest is applied once it is there.
+     *
+     * @param opened the editor opened for the action at {@code from}, {@code null} when the pass starts from scratch
+     */
+    private void applyFrom(
+        Project project,
+        Editor editor,
+        PsiFile file,
+        RangeMarker marker,
+        List<FixActionData> sorted,
+        int from,
+        @Nullable Editor opened,
+        boolean[] templated,
+        Editor[] globalTemplateEditor
+    ) {
+        Document document = editor.getDocument();
+        int[] waitingIndex = {-1};
+        WriteCommandAction.runWriteCommandAction(project, () -> {
+                for (int i = from; i < sorted.size(); i++) {
+                    final FixActionData actionData = sorted.get(i);
+                    boolean resumed = i == from && opened != null;
+                    if (!resumed) {
+                        calcData(file, actionData);
+                        templated[0] =
+                            templated[0] | (actionData.dataType == FixActionData.DataType.TEMPLATE) | (actionData.dataType == FixActionData.DataType.COMPLEX_TEMPLATE);
+                    }
+                    if (!StringUtil.isEmpty(actionData.text)) {
+                        Document doc = DocUtil.getDocument(actionData.parent);
+                        final Editor edit;
+                        if ((doc != null) && (doc != document)) {                                        // Another document, open editor
+                            if (!resumed) {
+                                waitingIndex[0] = i;
+                                return;
                             }
-                            if (actionData.dataType == FixActionData.DataType.COMPLEX_TEMPLATE) {
-                                globalTemplateEditor = edit;
+                            edit = opened;
+                        }
+                        else {
+                            if (actionData.parent.getContainingFile() != file) {
+                                EditorUtil.showErrorHint(ObjectPascalLocalize.actionErrorCantmodify(), EditorUtil.getHintPos(editor));
+                                // Another file without document
+                                return;
+
                             }
-                            if (doc.isWritable()) {
-                                doModify(
-                                    project,
-                                    edit,
-                                    doc,
-                                    actionData,
-                                    new PreserveCaretTemplateAdapter(editor, file, marker, actionData.parent, PascalActionDeclare.this)
-                                );
-                                if ((actionData.dataType == FixActionData.DataType.TEXT) && (globalTemplateEditor == null)) {
-                                    DocUtil.reformat(actionData.parent, true);
-                                }
-                            }
-                            else {
-                                EditorUtil.showErrorHint(ObjectPascalLocalize.actionErrorCantmodify(), EditorUtil.getHintPos(edit));
+                            doc = document;
+                            edit = editor;
+                        }
+                        if (actionData.dataType == FixActionData.DataType.COMPLEX_TEMPLATE) {
+                            globalTemplateEditor[0] = edit;
+                        }
+                        if (doc.isWritable()) {
+                            doModify(
+                                project,
+                                edit,
+                                doc,
+                                actionData,
+                                new PreserveCaretTemplateAdapter(editor, file, marker, actionData.parent, PascalActionDeclare.this)
+                            );
+                            if ((actionData.dataType == FixActionData.DataType.TEXT) && (globalTemplateEditor[0] == null)) {
+                                DocUtil.reformat(actionData.parent, true);
                             }
                         }
-                    }
-                    if (globalTemplateEditor != null) {
-                        FixActionData globalTemplateData = sorted.iterator().next();
-                        handleGlobalTemplateEditor(project, globalTemplateEditor, globalTemplateData,
-                            new PreserveCaretTemplateAdapter(editor, file, marker, globalTemplateData.parent, PascalActionDeclare.this)
-                        );
-                    }
-                    if (!templated) {
-                        afterExecution(editor, file, null);
+                        else {
+                            EditorUtil.showErrorHint(ObjectPascalLocalize.actionErrorCantmodify(), EditorUtil.getHintPos(edit));
+                        }
                     }
                 }
-            );
-        });
+                if (globalTemplateEditor[0] != null) {
+                    FixActionData globalTemplateData = sorted.iterator().next();
+                    handleGlobalTemplateEditor(project, globalTemplateEditor[0], globalTemplateData,
+                        new PreserveCaretTemplateAdapter(editor, file, marker, globalTemplateData.parent, PascalActionDeclare.this)
+                    );
+                }
+                if (!templated[0]) {
+                    afterExecution(editor, file, null);
+                }
+            }
+        );
+        int index = waitingIndex[0];
+        if (index < 0) {
+            return;
+        }
+        FixActionData waiting = sorted.get(index);
+        FileEditorManager.getInstance(project).openTextEditorAsync(
+            OpenFileDescriptorFactory.getInstance(project)
+                .newBuilder(waiting.parent.getContainingFile().getVirtualFile())
+                .offset(waiting.offset)
+                .build(), true
+        ).whenCompleteAsync((otherEditor, error) -> {
+            if (error != null || otherEditor == null || otherEditor.isDisposed() || project.isDisposed() || editor.isDisposed()) {
+                return;
+            }
+            applyFrom(project, editor, file, marker, sorted, index, otherEditor, templated, globalTemplateEditor);
+        }, project.getUIAccess());
     }
 
     public void afterExecution(Editor editor, PsiFile file, TemplateState state) {
