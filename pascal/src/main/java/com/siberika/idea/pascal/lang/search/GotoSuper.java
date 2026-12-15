@@ -8,9 +8,9 @@ import com.siberika.idea.pascal.lang.references.PasReferenceUtil;
 import com.siberika.idea.pascal.util.EditorUtil;
 import com.siberika.idea.pascal.util.PsiUtil;
 import com.siberika.idea.pascal.util.StrUtil;
+import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.component.ExtensionImpl;
 import consulo.application.ReadAction;
-import consulo.application.util.function.ThrowableComputable;
 import consulo.application.util.query.EmptyQuery;
 import consulo.application.util.query.ExecutorsQuery;
 import consulo.application.util.query.Query;
@@ -38,7 +38,6 @@ import java.util.function.Predicate;
  */
 @ExtensionImpl
 public class GotoSuper implements GotoSuperActionHander {
-
     private static final Logger LOG = Logger.getInstance(GotoSuper.class);
 
     private static final EmptyQuery<PasEntityScope> GOTO_SUPER_EMPTY_QUERY = new EmptyQuery<>();
@@ -49,6 +48,7 @@ public class GotoSuper implements GotoSuperActionHander {
     }
 
     @Override
+    @RequiredReadAction
     public void invoke(@Nonnull Project project, @Nonnull Editor editor, @Nonnull PsiFile file) {
         PsiElement el = file.findElementAt(editor.getCaretModel().getOffset());
         Collection<PasEntityScope> targets = Arrays.asList(search(el).toArray(new PasEntityScope[0]));
@@ -59,8 +59,8 @@ public class GotoSuper implements GotoSuperActionHander {
 
     public static boolean hasSuperTargets(PsiElement element) {
         PasEntityScope scope = getScopeByElement(element);
-        if (scope instanceof PascalRoutine) {
-            return (scope.getContainingScope() instanceof PascalStructType) && (searchForRoutine((PascalRoutine) scope).findFirst() != null);
+        if (scope instanceof PascalRoutine routine) {
+            return scope.getContainingScope() instanceof PascalStructType && searchForRoutine(routine).findFirst() != null;
         }
         else if (scope instanceof PascalStructType) {
             return !scope.getParentScope().isEmpty();
@@ -71,18 +71,13 @@ public class GotoSuper implements GotoSuperActionHander {
     }
 
     public static Query<PasEntityScope> search(PsiElement element) {
-        PasEntityScope entity = ReadAction.compute(new ThrowableComputable<PasEntityScope, RuntimeException>() {
-            @Override
-            public PasEntityScope compute() throws RuntimeException {
-                return getScopeByElement(element);
-            }
-        });
+        PasEntityScope entity = ReadAction.compute(() -> getScopeByElement(element));
 
-        if (entity instanceof PascalRoutine) {
-            return searchForRoutine((PascalRoutine) entity);
+        if (entity instanceof PascalRoutine routine) {
+            return searchForRoutine(routine);
         }
-        else if (entity instanceof PascalStructType) {
-            return searchForStruct((PascalStructType) entity);
+        else if (entity instanceof PascalStructType structType) {
+            return searchForStruct(structType);
         }
         else {
             return GOTO_SUPER_EMPTY_QUERY;

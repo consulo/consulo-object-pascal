@@ -5,10 +5,10 @@ import com.siberika.idea.pascal.jps.sdk.PascalSdkData;
 import com.siberika.idea.pascal.jps.util.FileUtil;
 import com.siberika.idea.pascal.lang.psi.PascalModule;
 import com.siberika.idea.pascal.module.PascalModuleType;
-import consulo.application.ApplicationManager;
+import consulo.annotation.access.RequiredReadAction;
+import consulo.application.ReadAction;
 import consulo.application.util.CachedValueProvider;
 import consulo.application.util.function.CommonProcessors;
-import consulo.application.util.function.Computable;
 import consulo.content.bundle.Sdk;
 import consulo.content.bundle.SdkAdditionalData;
 import consulo.language.psi.PsiElement;
@@ -39,8 +39,8 @@ import java.io.File;
 import java.util.*;
 
 /**
- * Author: George Bakhtadze
- * Date: 26/11/2013
+ * @author George Bakhtadze
+ * @since 2013-11-26
  */
 public class ModuleUtil {
     private static final Logger LOG = Logger.getInstance(ModuleUtil.class);
@@ -61,24 +61,21 @@ public class ModuleUtil {
        Unit  names that are longer than 8 characters will first be looked for with  their  full length.
        If the unit is not found with this name, the name will be truncated to 8 characters. */
     public static Collection<VirtualFile> getAllCompiledModuleFilesByName(@NotNull final Module module, @NotNull final String name, final FileType fileType) {
-        return ApplicationManager.getApplication().runReadAction(new Computable<Collection<VirtualFile>>() {
-            @Override
-            public Collection<VirtualFile> compute() {
-                Collection<VirtualFile> res = new SmartList<VirtualFile>();
-                Set<String> nameVariants = new HashSet<>();
-                String nameExt = name + "." + fileType.getDefaultExtension();
-                nameVariants.add(nameExt);
-                nameVariants.add(nameExt.toUpperCase());
-                nameVariants.add(nameExt.toLowerCase());
-                if (name.length() > 8) {
-                    nameVariants.add(name.substring(0, 8) + "." + fileType.getDefaultExtension());
-                }
-                for (String unitName : nameVariants) {
-                    res.addAll(FileBasedIndex.getInstance().getContainingFiles(FilenameIndex.NAME, unitName,
-                            GlobalSearchScope.moduleWithDependenciesAndLibrariesScope(module)));
-                }
-                return res;
+        return ReadAction.compute(() -> {
+            Collection<VirtualFile> res = new SmartList<>();
+            Set<String> nameVariants = new HashSet<>();
+            String nameExt = name + "." + fileType.getDefaultExtension();
+            nameVariants.add(nameExt);
+            nameVariants.add(nameExt.toUpperCase());
+            nameVariants.add(nameExt.toLowerCase());
+            if (name.length() > 8) {
+                nameVariants.add(name.substring(0, 8) + "." + fileType.getDefaultExtension());
             }
+            for (String unitName : nameVariants) {
+                res.addAll(FileBasedIndex.getInstance()
+                    .getContainingFiles(FilenameIndex.NAME, unitName, GlobalSearchScope.moduleWithDependenciesAndLibrariesScope(module)));
+            }
+            return res;
         });
     }
 
@@ -99,18 +96,15 @@ public class ModuleUtil {
 
     public static VirtualFile getCompiledByNameNoCase(final Module module, String unitName, final FileType fileType) {
         final String fullName = unitName + "." + fileType.getDefaultExtension();
-        return ApplicationManager.getApplication().runReadAction(new Computable<VirtualFile>() {
-            @Override
-            public VirtualFile compute() {
-                final CommonProcessors.FindProcessor<VirtualFile> processor = new CommonProcessors.FindProcessor<VirtualFile>() {
-                    @Override
-                    protected boolean accept(VirtualFile virtualFile) {
-                        return fullName.equalsIgnoreCase(virtualFile.getName());
-                    }
-                };
-                FileTypeIndex.processFiles(fileType, processor, GlobalSearchScope.moduleWithDependenciesAndLibrariesScope(module));
-                return processor.getFoundValue();
-            }
+        return ReadAction.compute(() -> {
+            final CommonProcessors.FindProcessor<VirtualFile> processor = new CommonProcessors.FindProcessor<>() {
+                @Override
+                protected boolean accept(VirtualFile virtualFile) {
+                    return fullName.equalsIgnoreCase(virtualFile.getName());
+                }
+            };
+            FileTypeIndex.processFiles(fileType, processor, GlobalSearchScope.moduleWithDependenciesAndLibrariesScope(module));
+            return processor.getFoundValue();
         });
     }
 
@@ -180,6 +174,7 @@ public class ModuleUtil {
         return result;
     }
 
+    @RequiredReadAction
     private static void collectIncludedModules(PascalModule module, boolean withInterface, Set<VirtualFile> visited, List<PascalModule> result) {
         List<String> names = new ArrayList<>(module.getIncludesPrivate());
         if (withInterface) {
@@ -277,8 +272,9 @@ public class ModuleUtil {
         return FileUtil.getVirtualFile(file.getPath());
     }
 
+    @RequiredReadAction
     public static List<String> retrieveUnitNamespaces(PsiElement parentIdent) {
-        return retrieveUnitNamespaces(ModuleUtilCore.findModuleForPsiElement(parentIdent), parentIdent.getProject());
+        return retrieveUnitNamespaces(parentIdent.getModule(), parentIdent.getProject());
     }
 
     // TODO: cache at SDK
