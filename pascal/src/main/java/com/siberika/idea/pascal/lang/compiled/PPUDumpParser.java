@@ -2,6 +2,7 @@ package com.siberika.idea.pascal.lang.compiled;
 
 import com.siberika.idea.pascal.PascalBundle;
 import consulo.application.progress.ProgressManager;
+import consulo.localize.LocalizeValue;
 import consulo.logging.Logger;
 import consulo.util.lang.StringUtil;
 import org.jetbrains.annotations.NotNull;
@@ -707,6 +708,10 @@ public class PPUDumpParser {
         private String dataPrefix = null;
 
         private boolean beforeSubsecAdded = false;
+
+        public Section(LocalizeValue error) {
+            this(error.get());
+        }
 
         public Section(String error) {
             this(null, null, null, null, null, 0);
