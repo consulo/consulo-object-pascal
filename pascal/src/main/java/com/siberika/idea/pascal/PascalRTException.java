@@ -1,11 +1,17 @@
 package com.siberika.idea.pascal;
 
+import consulo.localize.LocalizeValue;
+
 /**
- * Author: George Bakhtadze
- * Date: 29/01/2015
+ * @author George Bakhtadze
+ * @since 2015-01-29
  */
 public class PascalRTException extends RuntimeException {
     public PascalRTException() {
+    }
+
+    public PascalRTException(LocalizeValue message) {
+        super(message.get());
     }
 
     public PascalRTException(String message) {

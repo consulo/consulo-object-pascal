@@ -3,9 +3,8 @@ package com.siberika.idea.pascal.lang.compiled;
 import com.google.common.cache.CacheBuilder;
 import com.google.common.cache.CacheLoader;
 import com.google.common.cache.LoadingCache;
-import com.siberika.idea.pascal.PascalBundle;
-import com.siberika.idea.pascal.PascalException;
 import com.siberika.idea.pascal.PPUFileType;
+import com.siberika.idea.pascal.PascalException;
 import com.siberika.idea.pascal.PascalRTException;
 import com.siberika.idea.pascal.jps.sdk.PascalSdkUtil;
 import com.siberika.idea.pascal.jps.util.SysUtils;
@@ -13,15 +12,15 @@ import com.siberika.idea.pascal.module.ModuleService;
 import com.siberika.idea.pascal.sdk.BasePascalSdkType;
 import com.siberika.idea.pascal.sdk.FPCSdkType;
 import com.siberika.idea.pascal.util.StrUtil;
-import consulo.application.ApplicationManager;
+import consulo.application.ReadAction;
 import consulo.application.progress.ProgressManager;
-import consulo.application.util.function.Computable;
 import consulo.component.ProcessCanceledException;
 import consulo.content.bundle.Sdk;
 import consulo.language.util.ModuleUtilCore;
 import consulo.logging.Logger;
 import consulo.module.Module;
 import consulo.module.content.layer.OrderEnumerator;
+import consulo.object.pascal.localize.ObjectPascalLocalize;
 import consulo.object.pascal.module.extension.ObjectPascalModuleExtension;
 import consulo.util.io.FileUtil;
 import consulo.virtualFileSystem.VirtualFile;
@@ -35,8 +34,8 @@ import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Author: George Bakhtadze
- * Date: 26/11/2013
+ * @author George Bakhtadze
+ * @since 2013-11-26
  */
 public class PPUDecompilerCache implements PascalCachingUnitDecompiler {
     private static final Logger LOG = Logger.getInstance(PPUDecompilerCache.class);
@@ -83,11 +82,11 @@ public class PPUDecompilerCache implements PascalCachingUnitDecompiler {
                     throw (ProcessCanceledException) e.getCause();
                 } else {
                     LOG.info(String.format("Error: Exception while decompiling unit '%s': %s", unitName, e.getMessage()), e);
-                    return new PPUDumpParser.Section(PascalBundle.message("decompile.unknown.exception", e.getMessage()));
+                    return new PPUDumpParser.Section(ObjectPascalLocalize.decompileUnknownException(e.getMessage()));
                 }
             }
         }
-        return new PPUDumpParser.Section(PascalBundle.message("decompile.unit.not.found", unitName));
+        return new PPUDumpParser.Section(ObjectPascalLocalize.decompileUnitNotFound(unitName));
     }
 
     private class Loader extends CacheLoader<Key, PPUDumpParser.Section> {
@@ -101,21 +100,21 @@ public class PPUDecompilerCache implements PascalCachingUnitDecompiler {
                 if (xml != null) {
                     return PPUDumpParser.parse(xml, PPUDecompilerCache.this);
                 } else {
-                    return new PPUDumpParser.Section(PascalBundle.message("decompile.empty.result"));
+                    return new PPUDumpParser.Section(ObjectPascalLocalize.decompileEmptyResult());
                 }
             } catch (PascalRTException e) {
                 LOG.info("Exception: " + e.getMessage(), e);
                 return new PPUDumpParser.Section(e.getMessage());
             } catch (IOException e) {
                 LOG.info("I/O error: " + e.getMessage(), e);
-                return new PPUDumpParser.Section(PascalBundle.message("decompile.io.error"));
+                return new PPUDumpParser.Section(ObjectPascalLocalize.decompileIoError());
             } catch (ParseException e) {
                 LOG.info("Parse error: " + e.getMessage(), e);
                 String ver = getPPUDumpVersion(ppuDump);
                 if (ver.compareTo(PPUDUMP_VERSION_MIN) < 0) {
-                    return new PPUDumpParser.Section(PascalBundle.message("decompile.version.error", ver, PPUDUMP_VERSION_MIN));
+                    return new PPUDumpParser.Section(ObjectPascalLocalize.decompileVersionError(ver, PPUDUMP_VERSION_MIN));
                 } else {
-                    return new PPUDumpParser.Section(PascalBundle.message("decompile.parse.error", xml));
+                    return new PPUDumpParser.Section(ObjectPascalLocalize.decompileParseError(xml));
                 }
             } catch (PascalException e1) {
                 return new PPUDumpParser.Section(e1.getMessage());
@@ -123,7 +122,7 @@ public class PPUDecompilerCache implements PascalCachingUnitDecompiler {
                 throw e;
             } catch (Exception e) {
                 LOG.info("Unknown error: " + e.getMessage(), e);
-                return new PPUDumpParser.Section(PascalBundle.message("decompile.unknown.error", StrUtil.limit(xml, 2048)));
+                return new PPUDumpParser.Section(ObjectPascalLocalize.decompileUnknownError(StrUtil.limit(xml, 2048)));
             }
         }
     }
@@ -133,18 +132,18 @@ public class PPUDecompilerCache implements PascalCachingUnitDecompiler {
         if (file != null) {
             return SysUtils.runAndGetStdOut(sdk.getHomePath(), ppuDump.getCanonicalPath(), SysUtils.LONG_TIMEOUT, PPUDUMP_OPTIONS_COMMON, PPUDUMP_OPTIONS_FORMAT, file.getPath());
         } else {
-            throw new PascalRTException(PascalBundle.message("decompile.file.notfound", key));
+            throw new PascalRTException(ObjectPascalLocalize.decompileFileNotfound(key));
         }
     }
 
     File retrievePpuDump(String key) throws IOException {
-        if (null == sdk) { throw new PascalRTException(PascalBundle.message("decompile.wrong.sdk")); }
+        if (null == sdk) { throw new PascalRTException(ObjectPascalLocalize.decompileWrongSdk()); }
         if ((sdk.getHomePath() == null) || !(sdk.getSdkType() instanceof FPCSdkType)) {
-            throw new PascalRTException(PascalBundle.message("decompile.wrong.sdktype"));
+            throw new PascalRTException(ObjectPascalLocalize.decompileWrongSdktype());
         }
         File ppuDump = BasePascalSdkType.getDecompilerCommand(sdk, PascalSdkUtil.getPPUDumpExecutable(sdk.getHomePath() != null ? sdk.getHomePath() : ""));
         if (!ppuDump.isFile() || !ppuDump.canExecute()) {
-            throw new PascalRTException(PascalBundle.message("decompile.wrong.ppudump", ppuDump.getCanonicalPath()));
+            throw new PascalRTException(ObjectPascalLocalize.decompileWrongPpudump(ppuDump.getCanonicalPath()));
         }
         return ppuDump;
     }
@@ -174,7 +173,7 @@ public class PPUDecompilerCache implements PascalCachingUnitDecompiler {
     @Nullable
     private static VirtualFile findInClassRoots(Module module, String unitName) {
         String fileName = unitName + "." + PPUFileType.INSTANCE.getDefaultExtension();
-        return ApplicationManager.getApplication().runReadAction((Computable<VirtualFile>) () -> {
+        return ReadAction.compute(() -> {
             for (VirtualFile root : OrderEnumerator.orderEntries(module).recursively().classes().getRoots()) {
                 if (!root.isDirectory()) {
                     continue;
