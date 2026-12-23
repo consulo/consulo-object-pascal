@@ -66,7 +66,7 @@ public class PascalIntroduceVariableHandler implements RefactoringActionHandler 
                         cva.invoke(project, editor, file);
                     },
                     new PsiElementTrimRenderer(100),
-                    ObjectPascalLocalize.popupExpressionsTitle().get()
+                    ObjectPascalLocalize.popupExpressionsTitle()
                 );
             }
         }
