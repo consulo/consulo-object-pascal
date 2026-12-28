@@ -24,7 +24,6 @@ module consulo.object.pascal {
     requires consulo.index.io;
     requires consulo.language.api;
     requires consulo.language.code.style.api;
-    requires consulo.language.code.style.ui.api;
     requires consulo.language.editor.api;
     requires consulo.language.editor.refactoring.api;
     requires consulo.language.editor.ui.api;
@@ -75,5 +74,4 @@ module consulo.object.pascal {
 
     opens com.siberika.idea.pascal.lang.folding to consulo.util.xml.serializer;
     opens com.siberika.idea.pascal.ide.actions to consulo.component.impl;
-    opens com.siberika.idea.pascal.editor.settings to consulo.util.xml.serializer;
 }

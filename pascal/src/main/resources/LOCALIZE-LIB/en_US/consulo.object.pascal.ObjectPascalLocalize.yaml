@@ -306,14 +306,8 @@ style.settings.spaces.within.routine.call.paren:
     text: Routine call parentheses
 style.settings.spaces.within.routine.decl.paren:
     text: Routine declaration parentheses
-style.settings.wrap.actual.arguments:
-    text: Actual arguments
 style.settings.wrap.begin.newline:
     text: '''begin'' on new line'
-style.settings.wrap.call.chains:
-    text: Chained routine calls
-style.settings.wrap.formal.parameters:
-    text: Formal parameters
 style.settings.wrap.keep.simple.routines:
     text: Simple routines in one line
 style.settings.wrap.keep.simple.sections:

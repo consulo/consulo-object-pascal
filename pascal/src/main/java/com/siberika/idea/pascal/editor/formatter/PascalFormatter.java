@@ -1,11 +1,12 @@
 package com.siberika.idea.pascal.editor.formatter;
 
 import com.siberika.idea.pascal.PascalLanguage;
-import com.siberika.idea.pascal.editor.settings.PascalCodeStyleSettings;
+import com.siberika.idea.pascal.editor.settings.PascalCodeStyle;
 import com.siberika.idea.pascal.lang.lexer.PascalLexer;
 import com.siberika.idea.pascal.lang.psi.PasTypes;
 import consulo.language.Language;
 import consulo.language.codeStyle.*;
+import consulo.language.codeStyle.property.CodeStyleValues;
 import consulo.language.psi.PsiElement;
 import jakarta.annotation.Nonnull;
 import org.jetbrains.annotations.NotNull;
@@ -41,7 +42,7 @@ public class PascalFormatter implements FormattingModelBuilder {
     }
 
     static SpacingBuilder createSpacingBuilder(CodeStyleSettings settings) {
-        final PascalCodeStyleSettings pascalSettings = settings.getCustomSettings(PascalCodeStyleSettings.class);
+        final CodeStyleValues pascalSettings = settings.getValues(PascalLanguage.INSTANCE);
         final CommonCodeStyleSettings commonSettings = settings.getCommonSettings(PascalLanguage.INSTANCE);
         final int spCommaB = commonSettings.SPACE_BEFORE_COMMA ? 1 : 0;
         final int spCommaA = commonSettings.SPACE_AFTER_COMMA ? 1 : 0;
@@ -57,11 +58,11 @@ public class PascalFormatter implements FormattingModelBuilder {
         final int spRoutineParenWi = commonSettings.SPACE_WITHIN_METHOD_PARENTHESES ? 1 : 0;
         final int spCallParenWi = commonSettings.SPACE_WITHIN_METHOD_CALL_PARENTHESES ? 1 : 0;
 
-        final int spDeclEqAr = pascalSettings.SPACE_AROUND_EQ_DECL ? 1 : 0;
-        final int spRangeAr = pascalSettings.SPACE_AROUND_RANGE ? 1 : 0;
+        final int spDeclEqAr = pascalSettings.get(PascalCodeStyle.SPACE_AROUND_EQ_DECL) ? 1 : 0;
+        final int spRangeAr = pascalSettings.get(PascalCodeStyle.SPACE_AROUND_RANGE) ? 1 : 0;
 
         final boolean keepBreaks = commonSettings.KEEP_LINE_BREAKS;
-        final boolean keepSectionsOneLine = pascalSettings.KEEP_SIMPLE_SECTIONS_IN_ONE_LINE;
+        final boolean keepSectionsOneLine = pascalSettings.get(PascalCodeStyle.KEEP_SIMPLE_SECTIONS_IN_ONE_LINE);
 
         return new SpacingBuilder(settings, PascalLanguage.INSTANCE)
                 .afterInside(PasTypes.COMMA, PasTypes.CONSTRAINED_TYPE_PARAM).spacing(spCommaTypeArgA, spCommaTypeArgA, 0, keepBreaks, 0)

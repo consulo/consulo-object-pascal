@@ -1,7 +1,7 @@
 package com.siberika.idea.pascal.editor.formatter;
 
 import com.siberika.idea.pascal.PascalLanguage;
-import com.siberika.idea.pascal.editor.settings.PascalCodeStyleSettings;
+import com.siberika.idea.pascal.editor.settings.PascalCodeStyle;
 import com.siberika.idea.pascal.lang.lexer.PascalLexer;
 import com.siberika.idea.pascal.lang.psi.PasTypes;
 import com.siberika.idea.pascal.lang.psi.PascalStructType;
@@ -10,6 +10,7 @@ import consulo.language.ast.IElementType;
 import consulo.language.ast.TokenSet;
 import consulo.language.ast.TokenType;
 import consulo.language.codeStyle.*;
+import consulo.language.codeStyle.property.CodeStyleValues;
 import consulo.language.impl.ast.TreeUtil;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiWhiteSpace;
@@ -231,10 +232,10 @@ public class PascalBlock extends AbstractBlock implements Block {
     @Override
     public Wrap getWrap() {
         CommonCodeStyleSettings commonSettings = mySettings.getCommonSettings(PascalLanguage.INSTANCE);
-        final PascalCodeStyleSettings pascalSettings = mySettings.getCustomSettings(PascalCodeStyleSettings.class);
+        final CodeStyleValues pascalSettings = mySettings.getValues(PascalLanguage.INSTANCE);
         if (nodeIs(myNode, PasTypes.COMPOUND_STATEMENT)) {
             if ((!nodeIs(myNode.getTreeParent(), PasTypes.STATEMENT) && !(isSimpleStatement(myNode) && commonSettings.KEEP_SIMPLE_METHODS_IN_ONE_LINE))
-                || (pascalSettings.BEGIN_ON_NEW_LINE && nodeIs(myNode.getTreeParent(), PasTypes.STATEMENT)
+                || (pascalSettings.get(PascalCodeStyle.BEGIN_ON_NEW_LINE) && nodeIs(myNode.getTreeParent(), PasTypes.STATEMENT)
                     && (!nodeIs(myNode.getTreeParent().getTreeParent(), PasTypes.IF_ELSE_STATEMENT)))
                     ) {
                 return WRAP_ALWAYS;
@@ -317,7 +318,6 @@ public class PascalBlock extends AbstractBlock implements Block {
         if (nodeIs(childNode, TOKENS_INDENT_BLOCK)) {
             return Indent.getNormalIndent(true);
         } else if (TOKENS_INDENT_CHILD_NON_RELATIVE.contains(myNode.getElementType()) && (childNode != null)) {
-            final PascalCodeStyleSettings pascalSettings = mySettings.getCustomSettings(PascalCodeStyleSettings.class);
             if (!nodeIs(myNode, PasTypes.STATEMENT) || !nodeIs(childNode, PasTypes.COMPOUND_STATEMENT)) {
                 return Indent.getNormalIndent();
             }
@@ -332,8 +332,8 @@ public class PascalBlock extends AbstractBlock implements Block {
     }
 
     private boolean shouldIndentCompound(ASTNode myNode) {
-        final PascalCodeStyleSettings pascalSettings = mySettings.getCustomSettings(PascalCodeStyleSettings.class);
-        return myNode.getElementType() == PasTypes.COMPOUND_STATEMENT && pascalSettings.INDENT_BEGIN_END
+        final CodeStyleValues pascalSettings = mySettings.getValues(PascalLanguage.INSTANCE);
+        return myNode.getElementType() == PasTypes.COMPOUND_STATEMENT && pascalSettings.get(PascalCodeStyle.INDENT_BEGIN_END)
                 && nodeIsNotBlock(myNode.getTreeParent());
     }
 
