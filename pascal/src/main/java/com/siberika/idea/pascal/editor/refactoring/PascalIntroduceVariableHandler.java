@@ -1,5 +1,6 @@
 package com.siberika.idea.pascal.editor.refactoring;
 
+import consulo.language.editor.intention.IntentionContext;
 import com.siberika.idea.pascal.editor.PascalActionDeclare;
 import com.siberika.idea.pascal.ide.actions.quickfix.IdentQuickFixes;
 import com.siberika.idea.pascal.lang.parser.NamespaceRec;
@@ -63,7 +64,7 @@ public class PascalIntroduceVariableHandler implements RefactoringActionHandler 
                                     }
                                 }
                             };
-                        cva.invoke(project, editor, file);
+                        cva.applyFix(project, IntentionContext.of(project, editor, file).createDescriptor(cva));
                     },
                     new PsiElementTrimRenderer(100),
                     ObjectPascalLocalize.popupExpressionsTitle()

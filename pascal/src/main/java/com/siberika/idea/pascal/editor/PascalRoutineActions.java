@@ -1,5 +1,7 @@
 package com.siberika.idea.pascal.editor;
 
+import consulo.annotation.access.RequiredReadAction;
+import consulo.language.editor.inspection.ProblemDescriptor;
 import com.siberika.idea.pascal.ide.actions.SectionToggle;
 import com.siberika.idea.pascal.lang.psi.*;
 import com.siberika.idea.pascal.lang.psi.impl.PasExportedRoutineImpl;
@@ -8,15 +10,12 @@ import com.siberika.idea.pascal.lang.psi.impl.PasRoutineImplDeclImpl;
 import com.siberika.idea.pascal.util.DocUtil;
 import com.siberika.idea.pascal.util.Filter;
 import com.siberika.idea.pascal.util.PsiUtil;
-import consulo.codeEditor.Editor;
 import consulo.language.editor.intention.LowPriorityAction;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
 import consulo.language.psi.util.PsiTreeUtil;
 import consulo.localize.LocalizeValue;
-import consulo.project.Project;
 import jakarta.annotation.Nonnull;
-import org.jetbrains.annotations.NotNull;
 
 import java.util.Collection;
 import java.util.List;
@@ -119,9 +118,10 @@ public class PascalRoutineActions {
         }
 
         @Override
-        public boolean isAvailable(@NotNull Project project, Editor editor, PsiFile file) {
+        @RequiredReadAction
+        public boolean isAvailable(ProblemDescriptor descriptor) {
             lazyInit();
-            return super.isAvailable(project, editor, file);
+            return super.isAvailable(descriptor);
         }
 
         synchronized private void lazyInit() {

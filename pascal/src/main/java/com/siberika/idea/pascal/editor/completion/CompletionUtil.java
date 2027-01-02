@@ -1,5 +1,6 @@
 package com.siberika.idea.pascal.editor.completion;
 
+import consulo.language.editor.intention.IntentionContext;
 import com.siberika.idea.pascal.PascalIcons;
 import com.siberika.idea.pascal.ide.actions.UsesActions;
 import com.siberika.idea.pascal.lang.context.CodePlace;
@@ -353,7 +354,11 @@ class CompletionUtil {
                 boolean toInterface = ContextUtil.belongsToInterface(parameters.getPosition());
                 UsesActions.AddUnitAction actAddUnit =
                     new UsesActions.AddUnitAction(ObjectPascalLocalize.actionAddUses(unitName), unitName, toInterface);
-                actAddUnit.invoke(parameters.getOriginalFile().getProject(), parameters.getEditor(), parameters.getOriginalFile());
+                actAddUnit.applyFix(
+                    parameters.getOriginalFile().getProject(),
+                    IntentionContext.of(parameters.getOriginalFile().getProject(), parameters.getEditor(), parameters.getOriginalFile())
+                        .createDescriptor(actAddUnit)
+                );
                 EditorUtil.showInformationHint(
                     parameters.getEditor(),
                     ObjectPascalLocalize.actionUnitSearchAdded(

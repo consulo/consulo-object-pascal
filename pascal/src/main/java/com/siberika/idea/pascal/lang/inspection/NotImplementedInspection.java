@@ -1,5 +1,6 @@
 package com.siberika.idea.pascal.lang.inspection;
 
+import consulo.language.editor.intention.IntentionContext;
 import com.siberika.idea.pascal.editor.PascalRoutineActions;
 import com.siberika.idea.pascal.ide.actions.quickfix.PascalBaseFix;
 import com.siberika.idea.pascal.lang.psi.*;
@@ -173,7 +174,7 @@ public class NotImplementedInspection extends PascalLocalInspectionBase {
                     PsiFile file = scope.getContainingFile();
                     PascalRoutineActions.ActionImplement act =
                         new PascalRoutineActions.ActionImplement(ObjectPascalLocalize.actionImplement(), addedRoutine);
-                    act.invoke(project, editor, file);
+                    act.applyFix(project, IntentionContext.of(project, editor, file).createDescriptor(act));
                 }
             }
         }

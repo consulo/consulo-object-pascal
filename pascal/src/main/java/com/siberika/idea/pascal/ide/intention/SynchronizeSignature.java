@@ -1,10 +1,15 @@
 package com.siberika.idea.pascal.ide.intention;
 
+import com.siberika.idea.pascal.PascalFileType;
+import com.siberika.idea.pascal.PascalLanguage;
 import com.siberika.idea.pascal.lang.psi.*;
 import com.siberika.idea.pascal.util.PsiUtil;
+import consulo.annotation.access.RequiredReadAction;
 import consulo.codeEditor.Editor;
+import consulo.language.Language;
+import consulo.language.editor.intention.IntentionContext;
+import consulo.language.editor.intention.IntentionExample;
 import consulo.language.psi.PsiElement;
-import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
 import consulo.object.pascal.localize.ObjectPascalLocalize;
 import consulo.project.Project;
@@ -12,22 +17,57 @@ import consulo.util.lang.Pair;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 
+import java.util.List;
+
 class SynchronizeSignature extends RoutineIntention {
+    @Override
+    public String getId() {
+        return "pascal.SynchronizeSignature";
+    }
+
+    @Override
+    public Language getLanguage() {
+        return PascalLanguage.INSTANCE;
+    }
+
+    @Override
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[0];
+    }
+
+    @Override
+    public LocalizeValue getDescription() {
+        return ObjectPascalLocalize.intentionSynchronizeSignatureDescription();
+    }
+
+    @Override
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            PascalFileType.INSTANCE,
+            ObjectPascalLocalize.intentionSynchronizeSignatureBefore(),
+            ObjectPascalLocalize.intentionSynchronizeSignatureAfter()
+        ));
+    }
+
     @Nonnull
     @Override
-    public LocalizeValue getText() {
+    public LocalizeValue getName() {
         return ObjectPascalLocalize.actionFixSignatureSynchronize();
     }
 
     @Override
-    public boolean isAvailable(@Nonnull Project project, Editor editor, @Nonnull PsiElement element) {
+    @RequiredReadAction
+    protected @Nullable LocalizeValue getFixName(IntentionContext context, PsiElement element) {
+        Editor editor = context.editor();
         PascalRoutine routine = getRoutineHeader(editor, element);
         PascalRoutine target = getTargetRoutine(editor, element);
-        return (routine != null) && (target != null) && !getSignature(routine).equals(getSignature(target));
+        return (routine != null) && (target != null) && !getSignature(routine).equals(getSignature(target)) ? getName() : null;
     }
 
     @Override
-    public void invoke(@Nonnull Project project, Editor editor, @Nonnull PsiElement element) throws IncorrectOperationException {
+    protected void applyFix(IntentionContext context, PsiElement element) {
+        Project project = context.project();
+        Editor editor = context.editor();
         PascalRoutine routine = getRoutineHeader(editor, element);
         PascalRoutine target = getTargetRoutine(editor, element);
         if ((null == routine) || (null == target)) {

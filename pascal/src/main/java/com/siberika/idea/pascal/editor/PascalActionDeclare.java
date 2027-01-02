@@ -1,6 +1,5 @@
 package com.siberika.idea.pascal.editor;
 
-import jakarta.annotation.Nullable;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Iterables;
 import com.siberika.idea.pascal.ide.actions.SectionToggle;
@@ -20,6 +19,8 @@ import consulo.fileEditor.FileEditorManager;
 import consulo.language.ast.ASTNode;
 import consulo.language.ast.TokenSet;
 import consulo.language.editor.WriteCommandAction;
+import consulo.language.editor.inspection.LocalQuickFix;
+import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.language.editor.intention.*;
 import consulo.language.editor.template.Template;
 import consulo.language.editor.template.TemplateManager;
@@ -30,7 +31,6 @@ import consulo.language.psi.PsiDocumentManager;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
 import consulo.language.psi.util.PsiTreeUtil;
-import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
 import consulo.logging.Logger;
 import consulo.navigation.OpenFileDescriptorFactory;
@@ -41,6 +41,7 @@ import consulo.util.collection.SmartList;
 import consulo.util.lang.Pair;
 import consulo.util.lang.StringUtil;
 import jakarta.annotation.Nonnull;
+import jakarta.annotation.Nullable;
 
 import java.util.*;
 
@@ -48,7 +49,7 @@ import java.util.*;
  * @author George Bakhtadze
  * @since 2013-10-06
  */
-public abstract class PascalActionDeclare extends BaseIntentionAction {
+public abstract class PascalActionDeclare implements LocalQuickFix {
 
     private static final Logger LOG = Logger.getInstance(PascalActionDeclare.class.getName());
 
@@ -90,17 +91,14 @@ public abstract class PascalActionDeclare extends BaseIntentionAction {
 
     @Nonnull
     @Override
-    public LocalizeValue getText() {
+    public LocalizeValue getName() {
         return actionName;
     }
 
     @Override
-    public boolean isAvailable(@Nonnull Project project, Editor editor, PsiFile file) {
-        return true;
-    }
-
-    @Override
-    public void invoke(@Nonnull final Project project, final Editor editor, final PsiFile file) throws IncorrectOperationException {
+    public void applyFix(Project project, ProblemDescriptor descriptor) {
+        Editor editor = descriptor.getEditor();
+        PsiFile file = descriptor.getFile();
         onInvoke();
         final Document document = editor.getDocument();
         ApplicationManager.getApplication().invokeLater(() -> {
@@ -442,7 +440,7 @@ public abstract class PascalActionDeclare extends BaseIntentionAction {
         }
     }
 
-    public static IntentionAction newActionCreateVar(
+    public static LocalQuickFix newActionCreateVar(
         @Nonnull LocalizeValue message,
         PascalNamedElement namedElement,
         PsiElement scope,
@@ -509,7 +507,7 @@ public abstract class PascalActionDeclare extends BaseIntentionAction {
         }
     }
 
-    public static IntentionAction newActionCreateProperty(
+    public static LocalQuickFix newActionCreateProperty(
         @Nonnull LocalizeValue message,
         PascalNamedElement namedElement,
         String type,
@@ -564,7 +562,7 @@ public abstract class PascalActionDeclare extends BaseIntentionAction {
         }
     }
 
-    public static IntentionAction newActionCreateConst(PascalNamedElement namedElement, PsiElement scope, boolean priority) {
+    public static LocalQuickFix newActionCreateConst(PascalNamedElement namedElement, PsiElement scope, boolean priority) {
         LocalizeValue name = scope instanceof PascalStructType
             ? ObjectPascalLocalize.actionCreateNestedconst()
             : ObjectPascalLocalize.actionCreateConst();
@@ -644,7 +642,7 @@ public abstract class PascalActionDeclare extends BaseIntentionAction {
         }
     }
 
-    public static IntentionAction newActionCreateType(PascalNamedElement namedElement, PsiElement scope, boolean priority) {
+    public static LocalQuickFix newActionCreateType(PascalNamedElement namedElement, PsiElement scope, boolean priority) {
         LocalizeValue name = scope instanceof PascalStructType
             ? ObjectPascalLocalize.actionCreateNestedtype()
             : ObjectPascalLocalize.actionCreateType();
@@ -656,7 +654,7 @@ public abstract class PascalActionDeclare extends BaseIntentionAction {
         }
     }
 
-    public static class ActionCreateRoutine extends PascalActionDeclare implements SyntheticIntentionAction {
+    public static class ActionCreateRoutine extends PascalActionDeclare {
         private final PsiElement callScope;
         private final PascalNamedElement namedElement;
         private final PasClassPropertySpecifier propertySpecifier;
@@ -828,7 +826,10 @@ public abstract class PascalActionDeclare extends BaseIntentionAction {
                                     ObjectPascalLocalize.actionImplement(),
                                     (PascalNamedElement) routine
                                 );
-                                act.invoke(editor.getProject(), editor, routine.getContainingFile());
+                                act.applyFix(
+                                    editor.getProject(),
+                                    IntentionContext.of(editor.getProject(), editor, routine.getContainingFile()).createDescriptor(act)
+                                );
                             }
                         }
                         else {                                                                            // Called within method
@@ -837,7 +838,10 @@ public abstract class PascalActionDeclare extends BaseIntentionAction {
                                     ObjectPascalLocalize.actionDeclareRoutine(),
                                     (PascalNamedElement) routine
                                 );
-                                act.invoke(editor.getProject(), editor, routine.getContainingFile());
+                                act.applyFix(
+                                    editor.getProject(),
+                                    IntentionContext.of(editor.getProject(), editor, routine.getContainingFile()).createDescriptor(act)
+                                );
                             }
                         }
                     }
@@ -864,7 +868,7 @@ public abstract class PascalActionDeclare extends BaseIntentionAction {
         }
     }
 
-    public static IntentionAction newActionCreateRoutine(
+    public static LocalQuickFix newActionCreateRoutine(
         @Nonnull LocalizeValue message,
         PascalNamedElement namedElement,
         PsiElement scope,

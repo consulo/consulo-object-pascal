@@ -7,7 +7,7 @@ import consulo.codeEditor.Editor;
 import consulo.language.ast.ASTNode;
 import consulo.language.ast.IElementType;
 import consulo.language.ast.TokenSet;
-import consulo.language.editor.intention.BaseElementAtCaretIntentionAction;
+import consulo.language.editor.intention.ElementIntentionTool;
 import consulo.language.psi.PsiComment;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiErrorElement;
@@ -17,7 +17,7 @@ import consulo.project.Project;
 import consulo.util.lang.Pair;
 import org.jetbrains.annotations.Nullable;
 
-abstract class RoutineIntention extends BaseElementAtCaretIntentionAction {
+abstract class RoutineIntention extends ElementIntentionTool {
 
     private static final TokenSet TOKENS_ATTRIBUTE = TokenSet.create(PasTypes.COMMA, PasTypes.LBRACK, PasTypes.RBRACK, PasTypes.LPAREN, PasTypes.RPAREN);
 

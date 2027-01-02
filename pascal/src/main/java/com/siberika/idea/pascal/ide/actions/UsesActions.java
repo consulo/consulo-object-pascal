@@ -12,13 +12,12 @@ import consulo.application.ApplicationManager;
 import consulo.codeEditor.Editor;
 import consulo.dataContext.DataContext;
 import consulo.dataContext.DataManager;
-import consulo.language.editor.intention.BaseIntentionAction;
-import consulo.language.editor.intention.SyntheticIntentionAction;
+import consulo.language.editor.inspection.LocalQuickFix;
+import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
 import consulo.language.psi.scope.GlobalSearchScope;
 import consulo.language.psi.stub.StubIndex;
-import consulo.language.util.IncorrectOperationException;
 import consulo.language.util.ModuleUtilCore;
 import consulo.localize.LocalizeValue;
 import consulo.module.Module;
@@ -47,7 +46,8 @@ public class UsesActions {
         }
 
         @Override
-        public void invoke(@Nonnull Project project, Editor editor, PsiFile file) throws IncorrectOperationException {
+        public void applyFix(Project project, ProblemDescriptor descriptor) {
+            PsiFile file = descriptor.getFile();
             PascalImportOptimizer.addUnitToSection(PsiUtil.getElementPasModule(file), Collections.singletonList(unitName), toInterface);
         }
     }
@@ -61,7 +61,8 @@ public class UsesActions {
         }
 
         @Override
-        public void invoke(@Nonnull Project project, Editor editor, PsiFile file) throws IncorrectOperationException {
+        public void applyFix(Project project, ProblemDescriptor descriptor) {
+            Editor editor = descriptor.getEditor();
             final DataContext dataContext = DataManager.getInstance().getDataContext(editor.getComponent());
             final CreateModuleAction act = new CreateModuleAction();
             final AnActionEvent ev = AnActionEvent.createFromAnAction(act, null, EDITOR_POPUP, dataContext);
@@ -74,7 +75,7 @@ public class UsesActions {
         }
     }
 
-    public static class SearchUnitAction extends BaseUsesAction implements SyntheticIntentionAction {
+    public static class SearchUnitAction extends BaseUsesAction implements LocalQuickFix {
         private final boolean toInterface;
         private final PascalNamedElement namedElement;
         private String unitName;
@@ -86,7 +87,9 @@ public class UsesActions {
         }
 
         @Override
-        public void invoke(@Nonnull Project project, Editor editor, PsiFile file) throws IncorrectOperationException {
+        public void applyFix(Project project, ProblemDescriptor descriptor) {
+            Editor editor = descriptor.getEditor();
+            PsiFile file = descriptor.getFile();
             if (unitName != null) {
                 PascalImportOptimizer.addUnitToSection(PsiUtil.getElementPasModule(file), Collections.singletonList(unitName), toInterface);
                 EditorUtil.showInformationHint(
@@ -102,7 +105,8 @@ public class UsesActions {
         }
 
         @Override
-        public boolean isAvailable(@Nonnull Project project, Editor editor, PsiFile file) {
+        public boolean isAvailable(ProblemDescriptor descriptor) {
+            PsiFile file = descriptor.getFile();
             Context context = new Context(namedElement, namedElement, file);
             if ((file != null) && PascalLanguage.INSTANCE.equals(file.getLanguage()) && context.contains(CodePlace.FIRST_IN_NAME)) {
                 lazyInit();
@@ -115,7 +119,7 @@ public class UsesActions {
 
         @Nonnull
         @Override
-        public LocalizeValue getText() {
+        public LocalizeValue getName() {
             lazyInit();
             return unitName != null
                 ? ObjectPascalLocalize.actionUnitSearchFound(unitName)
@@ -152,7 +156,7 @@ public class UsesActions {
         }
     }
 
-    private static abstract class BaseUsesAction extends BaseIntentionAction {
+    private static abstract class BaseUsesAction implements LocalQuickFix {
         @Nonnull
         private final LocalizeValue myName;
 
@@ -161,13 +165,14 @@ public class UsesActions {
         }
 
         @Override
-        public boolean isAvailable(@Nonnull Project project, Editor editor, PsiFile file) {
+        public boolean isAvailable(ProblemDescriptor descriptor) {
+            PsiFile file = descriptor.getFile();
             return (file != null) && PascalLanguage.INSTANCE.equals(file.getLanguage());
         }
 
         @Nonnull
         @Override
-        public LocalizeValue getText() {
+        public LocalizeValue getName() {
             return myName;
         }
     }

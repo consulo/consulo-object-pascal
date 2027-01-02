@@ -1,34 +1,75 @@
 package com.siberika.idea.pascal.ide.intention;
 
+import com.siberika.idea.pascal.PascalFileType;
+import com.siberika.idea.pascal.PascalLanguage;
 import com.siberika.idea.pascal.lang.psi.PasFormalParameterSection;
 import com.siberika.idea.pascal.lang.psi.PasTypes;
 import com.siberika.idea.pascal.lang.psi.PascalNamedElement;
 import com.siberika.idea.pascal.lang.psi.PascalRoutine;
 import com.siberika.idea.pascal.lang.psi.impl.PasElementFactory;
+import consulo.annotation.access.RequiredReadAction;
 import consulo.codeEditor.Editor;
+import consulo.language.Language;
+import consulo.language.editor.intention.IntentionContext;
+import consulo.language.editor.intention.IntentionExample;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.util.PsiTreeUtil;
-import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
 import consulo.object.pascal.localize.ObjectPascalLocalize;
 import consulo.project.Project;
 import jakarta.annotation.Nonnull;
+import org.jspecify.annotations.Nullable;
+
+import java.util.List;
 
 class TurnToFunction extends RoutineIntention {
+    @Override
+    public String getId() {
+        return "pascal.TurnToFunction";
+    }
+
+    @Override
+    public Language getLanguage() {
+        return PascalLanguage.INSTANCE;
+    }
+
+    @Override
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[0];
+    }
+
+    @Override
+    public LocalizeValue getDescription() {
+        return ObjectPascalLocalize.intentionTurnToFunctionDescription();
+    }
+
+    @Override
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            PascalFileType.INSTANCE,
+            ObjectPascalLocalize.intentionTurnToFunctionBefore(),
+            ObjectPascalLocalize.intentionTurnToFunctionAfter()
+        ));
+    }
+
     @Nonnull
     @Override
-    public LocalizeValue getText() {
+    public LocalizeValue getName() {
         return ObjectPascalLocalize.actionFixRoutineToFunction();
     }
 
     @Override
-    public boolean isAvailable(@Nonnull Project project, Editor editor, @Nonnull PsiElement element) {
+    @RequiredReadAction
+    protected @Nullable LocalizeValue getFixName(IntentionContext context, PsiElement element) {
+        Editor editor = context.editor();
         PascalRoutine routine = getRoutineHeader(editor, element);
-        return (routine != null) && !routine.isFunction();
+        return (routine != null) && !routine.isFunction() ? getName() : null;
     }
 
     @Override
-    public void invoke(@Nonnull Project project, Editor editor, @Nonnull PsiElement element) throws IncorrectOperationException {
+    protected void applyFix(IntentionContext context, PsiElement element) {
+        Project project = context.project();
+        Editor editor = context.editor();
         PascalRoutine routine = getRoutineHeader(editor, element);
         if ((null != routine) && !routine.isFunction()) {
             PascalRoutine target = getTargetRoutine(editor, element);

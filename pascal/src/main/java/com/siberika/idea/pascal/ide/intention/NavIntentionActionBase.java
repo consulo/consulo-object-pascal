@@ -1,16 +1,8 @@
 package com.siberika.idea.pascal.ide.intention;
 
-import consulo.language.editor.intention.BaseElementAtCaretIntentionAction;
-import org.jetbrains.annotations.Nls;
-import org.jetbrains.annotations.NotNull;
+import consulo.language.editor.intention.ElementIntentionTool;
 
-public abstract class NavIntentionActionBase extends BaseElementAtCaretIntentionAction {
-
-    @Nls(capitalization = Nls.Capitalization.Sentence)
-    @NotNull
-    public String getFamilyName() {
-        return "Navigation/" + getClass().getSimpleName();
-    }
+public abstract class NavIntentionActionBase extends ElementIntentionTool {
 
     @Override
     public boolean startInWriteAction() {

@@ -1,5 +1,6 @@
 package com.siberika.idea.pascal.ide.actions;
 
+import consulo.language.editor.intention.IntentionContext;
 import com.siberika.idea.pascal.PascalBundle;
 import com.siberika.idea.pascal.PascalLanguage;
 import com.siberika.idea.pascal.editor.PascalRoutineActions;
@@ -128,7 +129,7 @@ public class ActionImplement extends PascalAction implements AnActionWithSyncUpd
                 PascalRoutineActions.ActionImplement act = routine != null
                     ? new PascalRoutineActions.ActionImplement(ObjectPascalLocalize.actionImplement(), routine.getElement()) : null;
                 if (act != null) {
-                    act.invoke(el.getProject(), editor, file);
+                    act.applyFix(el.getProject(), IntentionContext.of(el.getProject(), editor, file).createDescriptor(act));
                 }
             }
         }

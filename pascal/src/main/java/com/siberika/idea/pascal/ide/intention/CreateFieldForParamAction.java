@@ -1,5 +1,7 @@
 package com.siberika.idea.pascal.ide.intention;
 
+import com.siberika.idea.pascal.PascalFileType;
+import com.siberika.idea.pascal.PascalLanguage;
 import com.siberika.idea.pascal.editor.PascalActionDeclare;
 import com.siberika.idea.pascal.ide.actions.SectionToggle;
 import com.siberika.idea.pascal.ide.actions.quickfix.IdentQuickFixes;
@@ -12,67 +14,106 @@ import consulo.annotation.access.RequiredReadAction;
 import consulo.application.ApplicationManager;
 import consulo.application.util.query.Query;
 import consulo.codeEditor.Editor;
-import consulo.language.editor.intention.BaseElementAtCaretIntentionAction;
+import consulo.language.Language;
+import consulo.language.editor.intention.ElementIntentionTool;
+import consulo.language.editor.intention.IntentionContext;
+import consulo.language.editor.intention.IntentionExample;
 import consulo.language.editor.template.TemplateState;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
 import consulo.language.psi.PsiReference;
 import consulo.language.psi.scope.LocalSearchScope;
 import consulo.language.psi.search.ReferencesSearch;
-import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
 import consulo.object.pascal.localize.ObjectPascalLocalize;
 import consulo.project.Project;
 import consulo.util.lang.StringUtil;
 import jakarta.annotation.Nonnull;
+import org.jspecify.annotations.Nullable;
 
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
-class CreateFieldForParamAction extends BaseElementAtCaretIntentionAction {
-    PascalNamedElement namedElement;
-
-    @Nonnull
+class CreateFieldForParamAction extends ElementIntentionTool {
     @Override
-    public LocalizeValue getText() {
-        return ObjectPascalLocalize.actionFixCreateField(namedElement != null ? namedElement.getName() : "");
+    public String getId() {
+        return "pascal.CreateFieldForParamAction";
     }
 
     @Override
-    public boolean isAvailable(@Nonnull Project project, Editor editor, @Nonnull PsiElement element) {
+    public Language getLanguage() {
+        return PascalLanguage.INSTANCE;
+    }
+
+    @Override
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[0];
+    }
+
+    @Override
+    public LocalizeValue getDescription() {
+        return ObjectPascalLocalize.intentionCreateFieldForParamDescription();
+    }
+
+    @Override
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            PascalFileType.INSTANCE,
+            ObjectPascalLocalize.intentionCreateFieldForParamBefore(),
+            ObjectPascalLocalize.intentionCreateFieldForParamAfter()
+        ));
+    }
+
+    @Override
+    public LocalizeValue getName() {
+        return ObjectPascalLocalize.actionFixCreateField("");
+    }
+
+    protected LocalizeValue getFixName(PascalNamedElement parameter) {
+        return ObjectPascalLocalize.actionFixCreateField(parameter.getName());
+    }
+
+    @Override
+    @RequiredReadAction
+    protected @Nullable LocalizeValue getFixName(IntentionContext context, PsiElement element) {
         if (!PsiUtil.isElementUsable(element)) {
-            return false;
+            return null;
         }
         if (element.getNode().getElementType() == PasTypes.NAME) {
             element = element.getParent();
         }
         if (element instanceof PasNamedIdent && element.getParent() instanceof PasFormalParameter) {
-            namedElement = (PascalNamedElement) element;
+            PascalNamedElement namedElement = (PascalNamedElement) element;
             PascalRoutine routine = getRoutine(namedElement);
             if (routine != null) {
                 PasEntityScope scope = routine.getContainingScope();
-                return (scope instanceof PascalStructType) && (scope.getField(getFieldName(namedElement.getName())) == null);
+                return (scope instanceof PascalStructType) && (scope.getField(getFieldName(namedElement.getName())) == null) ? getFixName(namedElement) : null;
             }
             else {
-                return false;
+                return null;
             }
         }
         else {
-            return false;
+            return null;
         }
     }
 
     @Override
-    public void invoke(@Nonnull Project project, Editor editor, @Nonnull PsiElement element) throws IncorrectOperationException {
-        if ((element instanceof PasNamedIdent) && (element.getParent() instanceof PasFormalParameter)) {
-            namedElement = (PascalNamedElement) element;
+    protected void applyFix(IntentionContext context, PsiElement element) {
+        Project project = context.project();
+        Editor editor = context.editor();
+        PsiElement parameter = element.getNode().getElementType() == PasTypes.NAME ? element.getParent() : element;
+        if (!(parameter instanceof PasNamedIdent) || !(parameter.getParent() instanceof PasFormalParameter)) {
+            return;
         }
+        PascalNamedElement namedElement = (PascalNamedElement) parameter;
         PascalRoutine routine = getRoutine(namedElement);
         if (routine != null) {
             PasEntityScope classScope = routine.getContainingScope();
             if (classScope instanceof PascalStructType) {
                 String fieldName = getFieldName(namedElement.getName());
                 PascalActionDeclare.ActionCreateField cfa = new PascalActionDeclare.ActionCreateField(
-                    getText(),
+                    getFixName(namedElement),
                     RoutineUtil.getParameterType(namedElement),
                     namedElement,
                     classScope
@@ -81,7 +122,7 @@ class CreateFieldForParamAction extends BaseElementAtCaretIntentionAction {
                         addParamAssignment(classScope, routine, namedElement, fieldName);
                     }
                 };
-                cfa.invoke(project, editor, routine.getContainingFile());
+                cfa.applyFix(project, IntentionContext.of(project, editor, routine.getContainingFile()).createDescriptor(cfa));
             }
         }
     }
